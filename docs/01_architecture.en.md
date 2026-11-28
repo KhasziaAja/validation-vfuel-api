@@ -1,0 +1,114 @@
+### 01. Egress Architecture, System Boundaries, and Defense Patches
+*[日本語版 (01_architecture.ja.md)](./01_architecture.ja.md)*
+
+**Document ID** : VFUEL-API-01  
+**Scope** : Public Tier 1 Specification (MIT License)  
+**Engineering Note** : AI-Assisted Structural Engineering
+
+This document defines the architectural scope, non-goals, four system responsibility boundaries, five adversarial defense patches (Patch-VF-01 through Patch-VF-05), and the formal mathematical structure governing the **Validation & V-Fuel API**.
+
+--------------------------------------------------------------------------------
+
+#### 1. Capabilities, Non-Goals, and System Boundaries
+##### 1.1 Core Capabilities (In-Scope)
+* **Millisecond Real-Time Provenance Validation (Fast-Path Validation):** Evaluates queried record hashes against upstream cryptographic receipts, returning composite validity ($V_{\text{fuel}}$) and effective assurance rank ($\text{Tier}_{\text{eff}}$) in sub-10ms latency via $O(1)$ proof verification.
+* **High-Throughput Bulk & Streaming Ingestion (High-Throughput V-Fuel Ingestion):** Delivers multi-million-record datasets via Apache Arrow, Parquet, and gRPC streams using stateless Change Data Capture (CDC) cursors and batched Merkle inclusion proofs.
+* **Two-Stage Cascading Revocation (Cascading Revocation Webhook):** Propagates threshold-multisig poisoning alerts and Merkle-DAG lineage invalidations to downstream training pipelines, separating immediate ingestion freezes (Quarantine) from confirmed unlearning directives (HardRevoked).
+* **Consumer-Side Weighting Calibration (Tier-to-Weight Mapping):** Provides standardized sampling ratios and loss function weight profiles (`weight_profile.json`) calibrated by assurance tier, temporal freshness, and synthetic contamination ratio.
+* **Lock-Free Stateless Metering (Stateless Metering & Quota):** Verifies verification quotas and billing credits via cryptographic API headers and zero-knowledge vouchers without central database lock contention.
+
+##### 1.2 Intentional Non-Goals (Out-of-Scope)
+* **No Enforcement of Internal Model Training:** The API supplies calibrated loss weight profiles, but cannot audit or enforce whether external foundation model engines actually apply those weights inside proprietary GPU clusters.
+* **No Real-Time Purification of Raw Sludge:** The API operates strictly as an egress pipeline for pre-distilled V-Fuel records; it does not ingest unverified raw web scrapes for real-time auditing.
+* **No Semantic, Political, or Moral Censorship:** Verification attests exclusively to physical/causal provenance and lineage integrity, never ideological alignment.
+* **No Unbounded Binary Payload Hosting:** The API serves cryptographic receipts, stream manifests, and content-addressable pointers (URI), decoupling verification bandwidth from raw binary storage.
+* **No Decryption of ZKP-Shielded Payloads:** Zero-knowledge proofs verify structural compliance without exposing underlying sensitive text or proprietary R&D telemetry.
+
+##### 1.3 Four System Responsibility Boundaries
+| Boundary Interface | Inside API Scope (Provider Responsibility) | Outside API Scope (External Responsibility) | Standardized I/O Contract |
+| ------ | ------ | ------ | ------ |
+| **① Audit vs. Distribution** <br> *(Upstream Oracle to Egress)* | High-speed indexing of signed V-Fuel receipts, bulk streaming, CDC cursor management, revocation dispatch. | Raw telemetry collection, physical alibi auditing, triple-filter distillation scoring logic. | **V-Fuel Manifest & Schema v1.0** <br> *(Ingests signed metadata receipts only)* |
+| **② Provider vs. Consumer** <br> *(API Gateway to AI Engine)* | Effective assurance rank ($\text{Tier}_{\text{eff}}$), reference `weight_profile.json`, client-side verification SDK. | Downstream training execution, hyperparameter tuning, final model inference liability. | **Validation REST/gRPC & Arrow Stream** <br> *(Consumer-enforced weighting contract)* |
+| **③ Tier 1 Open vs. Tier 2 Closed** <br> *(Public Spec vs. Foundry Core)* | **Tier 1:** Endpoint definitions, JSON/Protobuf schemas, $O(1)$ verifier SDK, Webhook payload specs. | **Tier 2:** Dynamic fee pricing, anti-scraping rate limits, permutation watermark seed keys. | **Metering & Auth Header Protocol** <br> *(Stateless header validation)* |
+| **④ Metadata vs. Payload** <br> *(Receipt vs. Raw Binary)* | Hash integrity, ZKP validity, Merkle-DAG ancestry, TTL and revocation status. | External S3/IPFS/P2P storage availability, payload-level encryption key custody. | **Content-Addressable URI & ZKP Receipt** <br> *(Decoupled pointer binding)* |
+
+--------------------------------------------------------------------------------
+
+#### 2. Adversarial Threat Model & Five Defense Patches
+To neutralize economic exploitation, denial-of-service vectors, lineage laundering, and regulatory attacks at the egress boundary, the protocol integrates five structural defense patches:
+
+```text
+[Upstream Signed Receipts & Merkle-DAG Ancestry]
+                       │
+                       ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│ Patch-VF-04: Weakest-Link Provenance Invariant                          │
+│  └─ Caps effective rank: Tier_eff(r) = max(Tier_proc(r), max Tier(p))   │
+└──────────────────────┬──────────────────────────────────────────────────┘
+                       │
+                       ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│ Patch-VF-03: Recursive Proof Folding (O(1) SNARK Verification)          │
+│  └─ Prevents deep-DAG Zip-Bomb verification DoS; constant-time check    │
+└──────────────────────┬──────────────────────────────────────────────────┘
+                       │
+                       ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│ Patch-VF-02: Two-Stage Threshold Cascading Revocation                   │
+│  └─ Quarantine (Soft-Freeze) -> Escrow Window -> HardRevoked (Multisig) │
+└──────────────────────┬──────────────────────────────────────────────────┘
+                       │
+                       ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│ Patch-VF-01 & 05: Lossless Watermarking & Cryptographic Shredding       │
+│  └─ Bit-exact permutation tracing + per-record key erasure for GDPR     │
+└──────────────────────┬──────────────────────────────────────────────────┘
+                       │
+                       ▼
+        [Calibrated V-Fuel Egress Stream & Validation Receipt]
+```
+
+##### 2.1 Patch-VF-01: Lossless Permutation Watermarking & Canary Seeds
+* **Attack Vector (Sybil Scraping & Reselling):** Malicious data brokers deploy distributed Sybil accounts to extract V-Fuel corpora and repackage them commercially, bypassing upstream metering fees.
+* **Defense Mechanism:** During bulk streaming (Arrow / Parquet), the gateway preserves 100% bit-exact payload integrity (zero numerical distortion) while applying a subscriber-bound cryptographic permutation $\pi_{u, \nu}$ to record ordering and injecting subscriber-specific canary records. Any leaked dataset can be mathematically attributed to the exact subscriber ID $u$ and batch nonce $\nu$.
+
+##### 2.2 Patch-VF-02: Two-Stage Threshold Cascading Revocation
+* **Attack Vector (Lobotomy / Forced Unlearning Attack):** Adversaries spoof revocation alerts or replay historical revocation signatures to trick competing foundation models into executing destructive unlearning on valid Tier 1 corpora.
+* **Defense Mechanism:** Revocation is decoupled into Quarantine ($\text{Rev}=1$, immediate halt of new ingestion) and HardRevoked ($\text{Rev}=2$, confirmed unlearning directive). Transitioning to HardRevoked requires multi-party threshold signatures ($W_{\text{sig}} \ge \theta_{\text{hard}}$) from independent validator nodes plus survival through an escrow dispute window ($\Delta T_{\text{escrow}}$).
+
+##### 2.3 Patch-VF-03: Recursive Proof Folding ($O(1)$ Verification)
+* **Attack Vector (Deep-DAG Verification Zip-Bomb):** Attackers submit validation queries referencing artificially deep, cyclic, or heavily branched Merkle-DAG ancestries to exhaust verifier CPU/memory during recursive inclusion checks.
+* **Defense Mechanism:** Recursive traversal of ancestor hashes at query time is prohibited. Upstream lineage updates are folded via incremental recursive SNARKs (e.g., Nova/Halo2 folding schemes) into a constant-size proof, guaranteeing strict $O(1)$ verification time regardless of ancestry depth.
+
+##### 2.4 Patch-VF-04: Weakest-Link Provenance Invariant
+* **Attack Vector (Tier Laundering):** Low-assurance or synthetic-contaminated records (Tier 3) are routed through a lightweight formatting script inside a Tier 1 enclave to acquire a forged Tier 1 provenance label.
+* **Defense Mechanism:** The effective assurance tier $\text{Tier}_{\text{eff}}(r)$ of any derived artifact is deterministically bounded by the lowest-assurance ancestor in its parent set $\mathcal{P}(r)$ (where $1 < 2 < 3$ denotes decreasing assurance):
+
+$$\text{Tier}_{\text{eff}}(r) = \max\left( \text{Tier}_{\text{proc}}(r),\; \max_{p \in \mathcal{P}(r)} \text{Tier}_{\text{eff}}(p) \right)$$
+
+Upgrading a record's tier requires a full, independent upstream re-distillation audit with a newly anchored root proof.
+
+##### 2.5 Patch-VF-05: Pointer Separation & Cryptographic Shredding
+* **Attack Vector (Copyright & GDPR Erasure Liability):** Hosting raw copyrighted or personal data on an immutable Merkle ledger violates statutory erasure rights ("Right to be Forgotten").
+* **Defense Mechanism:** Raw payloads reside exclusively on external content-addressable storage (URI), while ledger metadata is encrypted per record with an individual symmetric key. Fulfilling a statutory deletion request destroys the record-specific decryption key (Cryptographic Shredding), rendering the underlying payload unrecoverable while preserving the cryptographic integrity of the Merkle-DAG structure.
+
+--------------------------------------------------------------------------------
+
+#### 3. Formal Mathematical Structure
+##### 3.1 Composite V-Fuel Validity Gate ($V_{\text{fuel}}$)
+$$V_{\text{fuel}}(r, t) = \mathbb{I}\left( \text{Rev}(r, t) = 0 \right) \cdot \mathbb{I}\left( t - t_{\text{issue}}(r) \le \text{TTL}(\text{Tier}_{\text{eff}}) \right) \cdot T_{\text{hash}}(r) \cdot \eta_{\text{tier}}\left(\text{Tier}_{\text{eff}}(r)\right)$$
+
+##### 3.2 Two-Stage Revocation State Transition ($\text{Rev}(r, t)$)
+$$\text{Rev}(r, t) = \begin{cases} 0 \text{ (Valid)} & \text{if } W_{\text{sig}}(r, t) < \theta_{\text{soft}} \\[8pt] 1 \text{ (Quarantine)} & \text{if } \theta_{\text{soft}} \le W_{\text{sig}}(r, t) < \theta_{\text{hard}} \;\lor\; \left( W_{\text{sig}}(r, t) \ge \theta_{\text{hard}} \;\land\; t - t_{\text{trig}} < \Delta T_{\text{escrow}} \right) \\[8pt] 2 \text{ (HardRevoked)} & \text{if } W_{\text{sig}}(r, t) \ge \theta_{\text{hard}} \;\land\; t - t_{\text{trig}} \ge \Delta T_{\text{escrow}} \;\land\; \text{Dispute}(r) = 0 \end{cases}$$
+
+##### 3.3 Lossless Permutation Entropy & Stateless Metering
+For a streamed batch $B$ of size $N$ delivered to subscriber $u$ under batch nonce $\nu$:
+
+$$\text{Stream}_{u}(B) = \pi_{u, \nu}(B), \quad H(\pi_{u, \nu}) \ge \log_2(N!) - \epsilon_{\text{coll}}$$
+
+Stateless per-request verification credit consumption $C_{\text{req}}$ is evaluated directly from signed request headers:
+
+$$C_{\text{req}} = c_{\text{base}} + c_{\text{bulk}} \cdot N \cdot \mathbb{I}(\text{Mode} = \text{Stream})$$
+
+**Tier 1 vs. Tier 2 Calibration Boundary:**  
+Exact threshold values $(\theta_{\text{soft}}, \theta_{\text{hard}})$, escrow window durations ($\Delta T_{\text{escrow}}$), tier TTL bounds, rank multipliers $\eta_{\text{tier}}$, permutation seed derivation keys, and dynamic metering rates $(c_{\text{base}}, c_{\text{bulk}})$ are maintained exclusively within [Foundry Core / Proprietary Calibration].
