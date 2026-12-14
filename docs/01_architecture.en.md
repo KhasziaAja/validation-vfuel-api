@@ -11,11 +11,11 @@ This document defines the architectural scope, non-goals, four system responsibi
 
 #### 1. Capabilities, Non-Goals, and System Boundaries
 ##### 1.1 Core Capabilities (In-Scope)
-* **Millisecond Real-Time Provenance Validation (Fast-Path Validation):** Evaluates queried record hashes against upstream cryptographic receipts, returning composite validity ($V_{\text{fuel}}$) and effective assurance rank ($\text{Tier}_{\text{eff}}$) in sub-10ms latency via $O(1)$ proof verification.
-* **High-Throughput Bulk & Streaming Ingestion (High-Throughput V-Fuel Ingestion):** Delivers multi-million-record datasets via Apache Arrow, Parquet, and gRPC streams using stateless Change Data Capture (CDC) cursors and batched Merkle inclusion proofs.
-* **Two-Stage Cascading Revocation (Cascading Revocation Webhook):** Propagates threshold-multisig poisoning alerts and Merkle-DAG lineage invalidations to downstream training pipelines, separating immediate ingestion freezes (Quarantine) from confirmed unlearning directives (HardRevoked).
-* **Consumer-Side Weighting Calibration (Tier-to-Weight Mapping):** Provides standardized sampling ratios and loss function weight profiles (`weight_profile.json`) calibrated by assurance tier, temporal freshness, and synthetic contamination ratio.
-* **Lock-Free Stateless Metering (Stateless Metering & Quota):** Verifies verification quotas and billing credits via cryptographic API headers and zero-knowledge vouchers without central database lock contention.
+* **Millisecond Real-Time Provenance Validation (Fast-Path Validation) [Hypothesis] [Needs empirical validation]:** Designed to evaluate queried record hashes against upstream cryptographic receipts and return composite validity ($V_{\text{fuel}}$) and effective assurance rank ($\text{Tier}_{\text{eff}}$) with a target of sub-10ms latency via $O(1)$-verifier proof checking. This is a target, not a measured guarantee: prover throughput is unresolved (`ISSUES.en.md` Issue #01), and current revocation/TTL freshness requires a state lookup beyond the static folded proof.
+* **High-Throughput Bulk & Streaming Ingestion (High-Throughput V-Fuel Ingestion):** Delivers multi-million-record datasets via Apache Arrow, Parquet, and gRPC streams using stateless Change Data Capture (CDC) cursors [Hypothesis] — exactly-once delivery across branches and partitions is unresolved (`ISSUES.en.md` Issue #05, "Exactly-Once Consistency in Stateless CDC Cursors") — and batched Merkle inclusion proofs.
+* **Two-Stage Cascading Revocation (Cascading Revocation Webhook) [Defined] (as a protocol; Hypothesis as a protection):** Propagates threshold-multisig poisoning alerts and Merkle-DAG lineage invalidations to downstream training pipelines, separating immediate ingestion freezes (Quarantine) from confirmed unlearning directives (HardRevoked). Escrow sizing (`ISSUES.en.md` Issue #03), verifiable downstream unlearning (Issue #07), and sub-second external revocation bridging (Issue #08) remain unresolved.
+* **Consumer-Side Weighting Calibration (Tier-to-Weight Mapping) [Defined] (as a format; Needs empirical validation):** Provides standardized sampling ratios and loss function weight profiles (`weight_profile.json`) parameterized by assurance tier, temporal freshness, and synthetic contamination ratio. Whether the ratios and constants are well calibrated for any domain is unresolved (`ISSUES.en.md` Issue #06).
+* **Lock-Free Stateless Metering (Stateless Metering & Quota) [Hypothesis] [Not implemented]:** Intended to verify verification quotas and billing credits via cryptographic API headers and zero-knowledge vouchers without central database lock contention. Lock-free signature checking does not by itself prevent concurrent voucher replay (double-spend) across edge gateways; that resistance is unresolved (`ISSUES.en.md` Issue #10, "Offline Double-Spend Resistance in Lock-Free Stateless Metering"), so quota enforcement is conditional on a replay-detection/slashing or state mechanism not yet specified.
 
 ##### 1.2 Intentional Non-Goals (Out-of-Scope)
 * **No Enforcement of Internal Model Training:** The API supplies calibrated loss weight profiles, but cannot audit or enforce whether external foundation model engines actually apply those weights inside proprietary GPU clusters.
@@ -48,8 +48,8 @@ To neutralize economic exploitation, denial-of-service vectors, lineage launderi
                        │
                        ▼
 ┌─────────────────────────────────────────────────────────────────────────┐
-│ Patch-VF-03: Recursive Proof Folding (O(1) SNARK Verification)          │
-│  └─ Prevents deep-DAG Zip-Bomb verification DoS; constant-time check    │
+│ Patch-VF-03: Recursive Proof Folding (target O(1) verification) [Hyp.] │
+│  └─ Aims to bound deep-DAG verification cost (ISSUES #01)    │
 └──────────────────────┬──────────────────────────────────────────────────┘
                        │
                        ▼
@@ -60,8 +60,8 @@ To neutralize economic exploitation, denial-of-service vectors, lineage launderi
                        │
                        ▼
 ┌─────────────────────────────────────────────────────────────────────────┐
-│ Patch-VF-01 & 05: Lossless Watermarking & Cryptographic Shredding       │
-│  └─ Bit-exact permutation tracing + per-record key erasure for GDPR     │
+│ Patch-VF-01 & 05: Permutation Tracing & Cryptographic Shredding [Hyp.]  │
+│  └─ Bit-exact records; attribution/GDPR adequacy open (#02/#09)     │
 └──────────────────────┬──────────────────────────────────────────────────┘
                        │
                        ▼
@@ -70,7 +70,7 @@ To neutralize economic exploitation, denial-of-service vectors, lineage launderi
 
 ##### 2.1 Patch-VF-01: Lossless Permutation Watermarking & Canary Seeds
 * **Attack Vector (Sybil Scraping & Reselling):** Malicious data brokers deploy distributed Sybil accounts to extract V-Fuel corpora and repackage them commercially, bypassing upstream metering fees.
-* **Defense Mechanism:** During bulk streaming (Arrow / Parquet), the gateway preserves 100% bit-exact payload integrity (zero numerical distortion) while applying a subscriber-bound cryptographic permutation $\pi_{u, \nu}$ to record ordering and injecting subscriber-specific canary records. Any leaked dataset can be mathematically attributed to the exact subscriber ID $u$ and batch nonce $\nu$.
+* **Defense Mechanism [Defined] (in part; Hypothesis in part):** During bulk streaming (Arrow / Parquet), the gateway is specified to leave each delivered payload record bit-exact (zero numerical distortion of the records themselves) [Defined] while applying a subscriber-bound cryptographic permutation $\pi_{u, \nu}$ to record ordering and injecting subscriber-specific canary records (note: canary injection adds records, so the delivered stream is not identical to the original corpus). Attribution of a leaked dataset to subscriber ID $u$ and batch nonce $\nu$ is [Hypothesis]: it is conditional on the permutation order and/or canary subset surviving the leak, and resistance to shuffling or sub-sampling by the adversary is unresolved (see `ISSUES.en.md` Issue #02, "Formalizing Bit-Exact Lossless Subscriber Tracing"). "Mathematically attributed" should therefore be read only for order-/canary-preserving leaks, not as an unconditional guarantee.
 
 ##### 2.2 Patch-VF-02: Two-Stage Threshold Cascading Revocation
 * **Attack Vector (Lobotomy / Forced Unlearning Attack):** Adversaries spoof revocation alerts or replay historical revocation signatures to trick competing foundation models into executing destructive unlearning on valid Tier 1 corpora.
@@ -78,19 +78,19 @@ To neutralize economic exploitation, denial-of-service vectors, lineage launderi
 
 ##### 2.3 Patch-VF-03: Recursive Proof Folding ($O(1)$ Verification)
 * **Attack Vector (Deep-DAG Verification Zip-Bomb):** Attackers submit validation queries referencing artificially deep, cyclic, or heavily branched Merkle-DAG ancestries to exhaust verifier CPU/memory during recursive inclusion checks.
-* **Defense Mechanism:** Recursive traversal of ancestor hashes at query time is prohibited. Upstream lineage updates are folded via incremental recursive SNARKs (e.g., Nova/Halo2 folding schemes) into a constant-size proof, guaranteeing strict $O(1)$ verification time regardless of ancestry depth.
+* **Defense Mechanism [Hypothesis] [Needs empirical validation]:** Recursive traversal of ancestor hashes at query time is prohibited by design. If upstream lineage updates are folded via incremental recursive SNARKs (e.g., Nova/Halo2 folding schemes) into a constant-size proof, verifier work is intended to be $O(1)$ in ancestry depth; this does not by itself guarantee end-to-end latency, because prover throughput (`ISSUES.en.md` Issue #01) and current revocation/TTL freshness lookups are outside the static proof check.
 
 ##### 2.4 Patch-VF-04: Weakest-Link Provenance Invariant
 * **Attack Vector (Tier Laundering):** Low-assurance or synthetic-contaminated records (Tier 3) are routed through a lightweight formatting script inside a Tier 1 enclave to acquire a forged Tier 1 provenance label.
-* **Defense Mechanism:** The effective assurance tier $\text{Tier}_{\text{eff}}(r)$ of any derived artifact is deterministically bounded by the lowest-assurance ancestor in its parent set $\mathcal{P}(r)$ (where $1 < 2 < 3$ denotes decreasing assurance):
+* **Defense Mechanism [Defined] (as a rule; Hypothesis as a system property):** The effective assurance tier $\text{Tier}_{\text{eff}}(r)$ of any derived artifact is defined to be bounded by the lowest-assurance ancestor in its parent set $\mathcal{P}(r)$ (where $1 < 2 < 3$ denotes decreasing assurance), conditional on the declared parent/ancestor set being complete:
 
 $$\text{Tier}_{\text{eff}}(r) = \max\left( \text{Tier}_{\text{proc}}(r),\; \max_{p \in \mathcal{P}(r)} \text{Tier}_{\text{eff}}(p) \right)$$
 
-Upgrading a record's tier requires a full, independent upstream re-distillation audit with a newly anchored root proof.
+Upgrading a record's tier requires a full, independent upstream re-distillation audit with a newly anchored root proof [Defined] (as a requirement; whether the audit in fact re-establishes the claimed assurance is Hypothesis / Needs empirical validation).
 
 ##### 2.5 Patch-VF-05: Pointer Separation & Cryptographic Shredding
 * **Attack Vector (Copyright & GDPR Erasure Liability):** Hosting raw copyrighted or personal data on an immutable Merkle ledger violates statutory erasure rights ("Right to be Forgotten").
-* **Defense Mechanism:** Raw payloads reside exclusively on external content-addressable storage (URI), while ledger metadata is encrypted per record with an individual symmetric key. Fulfilling a statutory deletion request destroys the record-specific decryption key (Cryptographic Shredding), rendering the underlying payload unrecoverable while preserving the cryptographic integrity of the Merkle-DAG structure.
+* **Defense Mechanism:** Raw payloads reside exclusively on external content-addressable storage (URI), while ledger metadata is encrypted per record with an individual symmetric key. Fulfilling a statutory deletion request destroys the record-specific decryption key (Cryptographic Shredding), which is designed to render the underlying payload computationally unrecoverable — conditional on all key/ciphertext copies actually being destroyed — while preserving the cryptographic integrity of the Merkle-DAG structure [Hypothesis]. Whether residual hashes/commitments satisfy statutory erasure (e.g., GDPR) is a legal question that remains unverified (see `ISSUES.en.md` Issue #09, "Statutory Erasure Compliance (GDPR) Under Immutable Hash Ledgers"); this mechanism is shredding-compatible in structure, not established as legally compliant. Note also that routing statutory erasure through the threshold-signature/escrow revocation path could delay it; a separate immediate-erasure path is a design decision still to be made (要判断).
 
 --------------------------------------------------------------------------------
 
@@ -107,7 +107,8 @@ $$\text{Rev}(r, t) = \max_{u \in \text{Anc}(r) \cup \{r\}} \text{Rev}_{\text{loc
 
 where the maximum over an empty parent set is $0$. Hence $\text{Rev}(r, t) = 0$ if and only if $r$ and every ancestor are Valid; any ancestor in Quarantine forces $\text{Rev}(r, t) \ge 1$ and any HardRevoked ancestor forces $\text{Rev}(r, t) = 2$, so the gate $\mathbb{I}(\text{Rev}(r, t) = 0)$ drops to $0$ even when no signature targets $r$ itself. This is the same ancestor-maximum form as the $T_{\text{lineage}}$ gate in the Data Lineage & Provenance Spec (Layer 1.8), $\mathbb{I}\left( \max_{u \in \text{Anc}(r) \cup \{r\}} \text{Rev}(u, t) = 0 \right)$; since $\text{Rev}$ is already ancestor-closed, that maximum equals $\text{Rev}(r, t)$ and the two gates coincide.
 
-##### 3.3 Lossless Permutation Entropy & Stateless Metering
+##### 3.3 Lossless Permutation Entropy & Stateless Metering [Defined] (as formulas; Hypothesis as mechanisms)
+The entropy bound and metering equation below are definitions. The attribution property of the permutation (Issue #02) and double-spend resistance of stateless metering (Issue #10) in `ISSUES.en.md` remain unresolved.
 For a streamed batch $B$ of size $N$ delivered to subscriber $u$ under batch nonce $\nu$:
 
 $$\text{Stream}_{u}(B) = \pi_{u, \nu}(B), \quad H(\pi_{u, \nu}) \ge \log_2(N!) - \epsilon_{\text{coll}}$$
