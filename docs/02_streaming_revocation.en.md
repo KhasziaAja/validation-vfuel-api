@@ -4,7 +4,7 @@
 
 **Document ID** : VFUEL-API-02
 
-**Scope** : Public Tier 1 Specification (MIT License)
+**Scope** : Public Specification (MIT License)
 
 **Engineering Note** : AI-Assisted Structural Engineering
 
@@ -18,7 +18,7 @@ To avoid egress bandwidth bottlenecks when streaming multi-million-record datase
 ```text
 [Validation & V-Fuel API Gateway]
   ├─ Control & Proof Plane (gRPC / HTTP2 Stream)
-  │   ├─ Apache Arrow IPC RecordBatches (Receipts, Tier_eff, Recursive SNARKs)
+  │   ├─ Apache Arrow IPC RecordBatches (Receipts, Assurance_eff, Recursive SNARKs)
   │   └─ Lossless Permutation Ordering (Patch-VF-01)
   │
   └─ Data Payload Plane (Decoupled Zero-Egress Transport)
@@ -40,7 +40,7 @@ $$\text{Stream}_{u}(B) = \pi_{u, \nu}(B), \quad H(\pi_{u, \nu}) \ge \log_2(N!) -
 --------------------------------------------------------------------------------
 
 #### 2. Stateless Delta-Sync Cursor Protocol (CDC)
-Continual learning pipelines require deterministic synchronization of newly ingested records, tier upgrades (re-distilled records promoted from Tier 3 to Tier 1), and revocation state changes without duplicate ingestion or missed updates. That exactly-once property is a requirement, not an established guarantee [Hypothesis] [Not implemented]: it remains unresolved across DAG branches and network partitions (see `ISSUES.en.md` Issue #05, "Exactly-Once Consistency in Stateless CDC Cursors Across DAG Branches"). Cursor authenticity, retention/expiry of tombstones, and protection against cursor rollback are likewise not yet specified, so consumers should not rely on exactly-once semantics until Issue #05 is resolved.
+Continual learning pipelines require deterministic synchronization of newly ingested records, assurance-level upgrades (re-distilled records promoted from Assurance Level C to Assurance Level A), and revocation state changes without duplicate ingestion or missed updates. That exactly-once property is a requirement, not an established guarantee [Hypothesis] [Not implemented]: it remains unresolved across DAG branches and network partitions (see `ISSUES.en.md` Issue #05, "Exactly-Once Consistency in Stateless CDC Cursors Across DAG Branches"). Cursor authenticity, retention/expiry of tombstones, and protection against cursor rollback are likewise not yet specified, so consumers should not rely on exactly-once semantics until Issue #05 is resolved.
 
 ##### 2.1 Hybrid Logical Clock & DAG Topological Cursor
 The API encodes synchronization state into an opaque, stateless base64url cursor token (`sync_cursor`) maintained by the consumer:
@@ -61,7 +61,7 @@ When polling or streaming with a valid `sync_cursor`, the gateway emits ordered 
 | `op_type` | Event Semantics | Consumer Pipeline Action |
 | ------ | ------ | ------ |
 | `INSERT` | Newly anchored V-Fuel record passing $V_{\text{fuel}}(r, t) > 0$. | Append record to active training/RAG ingestion queue. |
-| `UPGRADE` | Existing record re-audited via full re-distillation audit, elevating $\text{Tier}_{\text{eff}}$. | Re-sample or adjust loss weight $\mathcal{L}_{\text{weight}}(r, t)$ upward. |
+| `UPGRADE` | Existing record re-audited via full re-distillation audit, elevating $\text{Assurance}_{\text{eff}}$. | Re-sample or adjust loss weight $\mathcal{L}_{\text{weight}}(r, t)$ upward. |
 | `QUARANTINE` | Record or ancestor reached $\text{Rev}(r, t) = 1$ (Soft-Freeze). | Immediately halt new batch sampling; hold in staging buffer. |
 | `REVOKE` | Record or ancestor reached $\text{Rev}(r, t) = 2$ (HardRevoked). | Purge from storage and schedule machine unlearning / exclusion. |
 | `RESTORE` | Dispute upheld ($\text{Dispute}(r) = 1$ and dispute accepted); record returned to $\text{Rev} = 0$. | Release staging hold and resume normal ingestion. |

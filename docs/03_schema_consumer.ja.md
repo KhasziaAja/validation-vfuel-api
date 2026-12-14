@@ -3,10 +3,10 @@
 *[English Version (03_schema_consumer.en.md)](./03_schema_consumer.en.md)*
 
 **ドキュメントID** : VFUEL-API-03
-**適用範囲** : Public Tier 1 仕様（MIT License）
+**適用範囲** : Public 仕様（MIT License）
 **設計補助** : AI-Assisted Structural Engineering
 
-本書は、Fast-Path Validation（ミリ秒リアルタイム来歴照会）の REST/gRPC API エンドポイント、標準化された V-Fuel 暗号学的レシート JSON スキーマ、ロックフリーなステートレス検証メータリングヘッダ規約（Stateless Metering & Quota）[仮説]（二重使用耐性は未解決：`ISSUES.ja.md` Issue #10）、および Tier-to-Weight Mapping を実装する下流受け手側（Consumer）学習プロファイル（`weight_profile.json`）[形式としては定義済み；要実証]（Issue #06）を定義する。
+本書は、Fast-Path Validation（ミリ秒リアルタイム来歴照会）の REST/gRPC API エンドポイント、標準化された V-Fuel 暗号学的レシート JSON スキーマ、ロックフリーなステートレス検証メータリングヘッダ規約（Stateless Metering & Quota）[仮説]（二重使用耐性は未解決：`ISSUES.ja.md` Issue #10）、および Assurance-Level-to-Weight Mapping を実装する下流受け手側（Consumer）学習プロファイル（`weight_profile.json`）[形式としては定義済み；要実証]（Issue #06）を定義する。
 
 #### 1. Fast-Path Validation API 仕様
 
@@ -85,7 +85,7 @@ API によって返却される、または Apache Arrow / Parquet マニフェ�
     "effective_tier": {
       "type": "integer",
       "enum": [1, 2, 3],
-      "description": "最小信頼継承則（Patch-VF-04）によって拘束される実効保証ランク"
+      "description": "数値符号化された実効保証等級（1 = A、最強；2 = B；3 = C、最弱）。全体の有効等級は最小信頼継承則（Patch-VF-04）により最も弱いリンクに引き下げられる。フィールド名はスキーマ互換性のため維持する"
     },
     "revocation_state": {
       "type": "object",
@@ -166,9 +166,9 @@ API によって返却される、または Apache Arrow / Parquet マニフェ�
 
 受け手側（Consumer）の損失重み付け方程式 $\mathcal{L}_{\text{weight}}(r, t)$ を実装するため、API は PyTorch / JAX 等のデータローダーが直接読み込む機械可読な校正マニフェスト（`GET /v1/profiles/weight-profile`）を配信する。
 
-$$\mathcal{L}_{\text{weight}}(r, t) = \eta_{\text{tier}}\left(\text{Tier}_{\text{eff}}(r)\right) \cdot \exp\left( -\lambda_{\text{decay}} \cdot \frac{t - t_{\text{issue}}(r)}{\text{TTL}(\text{Tier}_{\text{eff}})} \right) \cdot \left( 1 - \rho_{\text{syn}}(r) \right)^{\beta}$$
+$$\mathcal{L}_{\text{weight}}(r, t) = \eta_{\text{assurance}}\left(\text{Assurance}_{\text{eff}}(r)\right) \cdot \exp\left( -\lambda_{\text{decay}} \cdot \frac{t - t_{\text{issue}}(r)}{\text{TTL}(\text{Assurance}_{\text{eff}})} \right) \cdot \left( 1 - \rho_{\text{syn}}(r) \right)^{\beta}$$
 
-##### 3.1 プロファイル・マニフェスト構造（Tier 1 公開参照テンプレート）
+##### 3.1 プロファイル・マニフェスト構造（Public 公開参照テンプレート）
 ```json
 {
   "profile_version": "1.0.0",

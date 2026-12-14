@@ -3,7 +3,7 @@
 *[日本語版 (ISSUES.ja.md)](./ISSUES.ja.md)*
 
 **Document ID** : VFUEL-API-ISSUES  
-**Scope** : Public Tier 1 Specification (MIT License)  
+**Scope** : Public Specification (MIT License)  
 **Engineering Note** : AI-Assisted Structural Engineering
 
 This document enumerates ten open cryptographic, distributed systems, machine learning safety, and legal engineering challenges (Issue #01 through Issue #10) required to scale the **Validation & V-Fuel API** to petabyte-level foundation model training pipelines. External researchers, cryptographers, and systems engineers are invited to submit formal proofs, circuit implementations, or pull requests.
@@ -40,16 +40,16 @@ This document enumerates ten open cryptographic, distributed systems, machine le
 
 #### Layer C: Foundation Model Alignment & Cross-Standard Interoperability
 
-##### Issue #06: [Machine Learning / AI Safety] Empirical Domain Calibration of Tier-to-Weight Mapping
+##### Issue #06: [Machine Learning / AI Safety] Empirical Domain Calibration of Assurance-Level-to-Weight Mapping
 * **The Unresolved Wall:** While `weight_profile.json` defines the structural loss weighting equation $\mathcal{L}_{\text{weight}}(r, t)$, optimal sampling quotas and decay constants across distinct model domains (general language models, biomedical foundation models, code synthesis) remain empirically uncalibrated.
-* **Target Deliverable:** Reproducible scaling-law benchmarks quantifying the relationship between Tier 1 / Tier 2 mixing ratios, synthetic contamination thresholds ($\rho_{\text{syn}}$), and perplexity divergence (Model Collapse) across multi-epoch training runs.
+* **Target Deliverable:** Reproducible scaling-law benchmarks quantifying the relationship between Assurance Level A / Assurance Level B mixing ratios, synthetic contamination thresholds ($\rho_{\text{syn}}$), and perplexity divergence (Model Collapse) across multi-epoch training runs.
 
 ##### Issue #07: [Enforcement / Confidential Computing] Verifiable Unlearning Compliance via TEE Clean-Rooms
 * **The Unresolved Wall:** Once an external AI enterprise downloads V-Fuel payloads into private GPU clusters, the API cannot independently verify whether `HARD_REVOKED` webhook directives were honored or ignored.
 * **Target Deliverable:** An enterprise compliance protocol leveraging Confidential Computing / Trusted Execution Environments (TEEs) to generate remote attestation proofs verifying that training data manifests exclude all revoked Merkle-DAG roots prior to checkpoint signing.
 
 ##### Issue #08: [Interoperability / Standards] Sub-Second Revocation Synchronization with External Provenance Standards (C2PA / W3C VC)
-* **The Unresolved Wall:** When external credentials (such as C2PA manifests or W3C Verifiable Credentials) are bridged into V-Fuel as Tier 3 inputs, asynchronous polling of external Certificate Revocation Lists (CRLs / OCSP) creates a temporal vulnerability window where externally invalidated records remain active in downstream AI pipelines.
+* **The Unresolved Wall:** When external credentials (such as C2PA manifests or W3C Verifiable Credentials) are bridged into V-Fuel as Assurance Level C inputs, asynchronous polling of external Certificate Revocation Lists (CRLs / OCSP) creates a temporal vulnerability window where externally invalidated records remain active in downstream AI pipelines.
 * **Target Deliverable:** A cross-protocol revocation bridge specification translating external CRL/OCSP updates into sub-second `QUARANTINE` signals across all descendant Merkle-DAG nodes.
 
 --------------------------------------------------------------------------------
