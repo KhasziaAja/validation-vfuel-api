@@ -6,19 +6,19 @@
 **適用範囲** : Public Tier 1 仕様（MIT License）
 **設計補助** : AI-Assisted Structural Engineering
 
-本書は、Fast-Path Validation（ミリ秒リアルタイム来歴照会）の REST/gRPC API エンドポイント、標準化された V-Fuel 暗号学的レシート JSON スキーマ、ロックフリーなステートレス検証メータリングヘッダ規約（Stateless Metering & Quota）、および Tier-to-Weight Mapping を実装する下流受け手側（Consumer）学習プロファイル（`weight_profile.json`）を定義する。
+本書は、Fast-Path Validation（ミリ秒リアルタイム来歴照会）の REST/gRPC API エンドポイント、標準化された V-Fuel 暗号学的レシート JSON スキーマ、ロックフリーなステートレス検証メータリングヘッダ規約（Stateless Metering & Quota）[仮説]（二重使用耐性は未解決：`ISSUES.ja.md` Issue #10）、および Tier-to-Weight Mapping を実装する下流受け手側（Consumer）学習プロファイル（`weight_profile.json`）[形式としては定義済み；要実証]（Issue #06）を定義する。
 
 #### 1. Fast-Path Validation API 仕様
 
-外部クローラー、RAG パイプライン、および事前学習用データローダーは、Fast-Path Validation エンドポイントへ照会を行い、候補レコード $r$ が $O(1)$ の再帰的 SNARK 検証（Patch-VF-03）を通じて 10ミリ秒未満のレイテンシで $V_{\text{fuel}}(r, t) > 0$ を満たすか否かを検証する。
+外部クローラー、RAG パイプライン、および事前学習用データローダーは、Fast-Path Validation エンドポイントへ照会を行い、候補レコード $r$ が $O(1)$ 検証者の再帰的 SNARK 確認（Patch-VF-03）を通じて、目標10ミリ秒未満のレイテンシで $V_{\text{fuel}}(r, t) > 0$ を満たすか否かを検証する[仮説][要実証]（Prover スループットは未解決：`ISSUES.ja.md` Issue #01。現在の失効状態・TTL鮮度は別途の状態照会である）。
 
 ##### 1.1 エンドポイント定義
 * **REST エンドポイント** : `POST /v1/validate/fast-path`
 * **gRPC サービス** : `vfuel.api.v1.ValidationService/VerifyBatch`
-* **目標レイテンシ** : 単一またはマイクロバッチ（$N \le 64$）ハッシュ照会において $< 10\text{ ms}$ (p99)。
+* **目標レイテンシ** : 単一またはマイクロバッチ（$N \le 64$）ハッシュ照会において $< 10\text{ ms}$ (p99)[要実証]。これは測定条件未規定の設計目標であり、実測値でも保証された上限でもない（`ISSUES.ja.md` Issue #01 参照）。
 
 ##### 1.2 ステートレス検証メータリング＆クォータヘッダ（Stateless Metering & Quota）
-高同時接続時の検証において中央データベースのロック競合ボトルネックを排除するため、呼び出し元はブラインド署名された暗号学的クォータバウチャー（`X-VFuel-Quota-Voucher`）を各リクエストに付与する。クレジット消費量は以下の線形メータリング方程式に従う。
+高同時接続時の検証において中央データベースのロック競合ボトルネックを回避するため[仮説]、呼び出し元はブラインド署名された暗号学的クォータバウチャー（`X-VFuel-Quota-Voucher`）を各リクエストに付与する。ヘッダ／署名確認はロックフリーにできるが、同一バウチャーのゲートウェイ間並行リプレイ（二重使用）防止は未解決である（`ISSUES.ja.md` Issue #10「Offline Double-Spend Resistance in Lock-Free Stateless Metering」）。リプレイ検出・スラッシングまたは状態機構が規定されるまで、署名確認とは区別して、クォータ執行は条件付きとして読むこと。なお契約者IDヘッダの併送は unlinkability 主張も限定する。クレジット消費量は以下の線形メータリング方程式に従う。
 
 $$C_{\text{req}} = c_{\text{base}} + c_{\text{bulk}} \cdot N \cdot \mathbb{I}(\text{Mode} = \text{Stream})$$
 
@@ -44,7 +44,7 @@ X-VFuel-Proof-Latency-Ms: 3.4
 
 #### 2. 標準 V-Fuel レシート JSON スキーマ (v1.0)
 
-API によって返却される、または Apache Arrow / Parquet マニフェスト内に同梱されるすべての検証済みレコードは、以下の決定論的 JSON スキーマに準拠する（バイナリ等価定義は `vfuel_receipt.proto` に規定）。
+API によって返却される、または Apache Arrow / Parquet マニフェスト内に同梱されるすべての検証済みレコードは、以下の JSON スキーマ[定義済み]に準拠する（バイナリ等価定義は `vfuel_receipt.proto` に規定）。
 
 ##### 2.1 JSON スキーマ定義
 ```json
@@ -208,5 +208,5 @@ $$\mathcal{L}_{\text{weight}}(r, t) = \eta_{\text{tier}}\left(\text{Tier}_{\text
 
 ##### 3.2 受け手側（Consumer）DataLoader 統合ルール
 1. **ゼロ重み強制ゲート：** `validity_gate.is_valid == false` または `revocation_state.rev_code != 0` を示すレコードには、必ず $\mathcal{L}_{\text{weight}} = 0.0$ を割り当て、フォワードパス（順伝播）のバッチ構築前に破棄しなければならない（MUST）。
-2. **汚染サーキットブレーカー：** `provenance_metrics.synthetic_contamination_ratio`（$\rho_{\text{syn}}$）が `hard_cutoff_rho_syn` を超過した場合、再帰的なモデル崩壊を防ぐため事前学習エポックから該当レコードを除外しなければならない。
+2. **汚染サーキットブレーカー：** `provenance_metrics.synthetic_contamination_ratio`（$\rho_{\text{syn}}$）が `hard_cutoff_rho_syn` を超過した場合、再帰的なモデル崩壊の緩和を意図して[要実証]事前学習エポックから該当レコードを除外しなければならない。カットオフ値自体はここでは変更しない。その較正は未解決であり（`ISSUES.ja.md` Issue #06）、規範的閾値として扱う前に要判断である。
 3. **動的プロファイル更新：** 学習クラスターはエポックの境界ごとに `/v1/profiles/weight-profile` をポーリングし、[Foundry Core / Proprietary Calibration] によって校正された最新の減衰定数を取得することが推奨される。
