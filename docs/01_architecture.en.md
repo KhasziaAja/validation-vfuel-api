@@ -99,7 +99,13 @@ Upgrading a record's tier requires a full, independent upstream re-distillation 
 $$V_{\text{fuel}}(r, t) = \mathbb{I}\left( \text{Rev}(r, t) = 0 \right) \cdot \mathbb{I}\left( t - t_{\text{issue}}(r) \le \text{TTL}(\text{Tier}_{\text{eff}}) \right) \cdot T_{\text{hash}}(r) \cdot \eta_{\text{tier}}\left(\text{Tier}_{\text{eff}}(r)\right)$$
 
 ##### 3.2 Two-Stage Revocation State Transition ($\text{Rev}(r, t)$)
-$$\text{Rev}(r, t) = \begin{cases} 0 \text{ (Valid)} & \text{if } W_{\text{sig}}(r, t) < \theta_{\text{soft}} \\[8pt] 1 \text{ (Quarantine)} & \text{if } \theta_{\text{soft}} \le W_{\text{sig}}(r, t) < \theta_{\text{hard}} \;\lor\; \left( W_{\text{sig}}(r, t) \ge \theta_{\text{hard}} \;\land\; t - t_{\text{trig}} < \Delta T_{\text{escrow}} \right) \\[8pt] 2 \text{ (HardRevoked)} & \text{if } W_{\text{sig}}(r, t) \ge \theta_{\text{hard}} \;\land\; t - t_{\text{trig}} \ge \Delta T_{\text{escrow}} \;\land\; \text{Dispute}(r) = 0 \end{cases}$$
+$$\text{Rev}_{\text{local}}(r, t) = \begin{cases} 0 \text{ (Valid)} & \text{if } W_{\text{sig}}(r, t) < \theta_{\text{soft}} \\[8pt] 1 \text{ (Quarantine)} & \text{if } \theta_{\text{soft}} \le W_{\text{sig}}(r, t) < \theta_{\text{hard}} \;\lor\; \left( W_{\text{sig}}(r, t) \ge \theta_{\text{hard}} \;\land\; t - t_{\text{trig}} < \Delta T_{\text{escrow}} \right) \\[8pt] 2 \text{ (HardRevoked)} & \text{if } W_{\text{sig}}(r, t) \ge \theta_{\text{hard}} \;\land\; t - t_{\text{trig}} \ge \Delta T_{\text{escrow}} \;\land\; \text{Dispute}(r) = 0 \end{cases}$$
+
+The case distinction above defines only the **local** state of $r$, driven by signatures against $r$ itself. The revocation state $\text{Rev}(r, t)$ used by the $V_{\text{fuel}}$ gate is the transitive closure over the full ancestry $\text{Anc}(r)$ (all ancestors of $r$ in the Merkle-DAG; $\mathcal{P}(r)$ denotes the immediate parents):
+
+$$\text{Rev}(r, t) = \max_{u \in \text{Anc}(r) \cup \{r\}} \text{Rev}_{\text{local}}(u, t) = \max\left( \text{Rev}_{\text{local}}(r, t),\; \max_{p \in \mathcal{P}(r)} \text{Rev}(p, t) \right)$$
+
+where the maximum over an empty parent set is $0$. Hence $\text{Rev}(r, t) = 0$ if and only if $r$ and every ancestor are Valid; any ancestor in Quarantine forces $\text{Rev}(r, t) \ge 1$ and any HardRevoked ancestor forces $\text{Rev}(r, t) = 2$, so the gate $\mathbb{I}(\text{Rev}(r, t) = 0)$ drops to $0$ even when no signature targets $r$ itself. This is the same ancestor-maximum form as the $T_{\text{lineage}}$ gate in the Data Lineage & Provenance Spec (Layer 1.8), $\mathbb{I}\left( \max_{u \in \text{Anc}(r) \cup \{r\}} \text{Rev}(u, t) = 0 \right)$; since $\text{Rev}$ is already ancestor-closed, that maximum equals $\text{Rev}(r, t)$ and the two gates coincide.
 
 ##### 3.3 Lossless Permutation Entropy & Stateless Metering
 For a streamed batch $B$ of size $N$ delivered to subscriber $u$ under batch nonce $\nu$:
