@@ -6,21 +6,21 @@
 **Scope** : Public Tier 1 Specification (MIT License)
 **Engineering Note** : AI-Assisted Structural Engineering
 
-This document defines the REST/gRPC API endpoints for Fast-Path Validation, the standardized V-Fuel cryptographic receipt JSON schema, the lock-free stateless metering header protocol (Stateless Metering & Quota), and the downstream consumer training profile (`weight_profile.json`) implementing Tier-to-Weight Mapping.
+This document defines the REST/gRPC API endpoints for Fast-Path Validation, the standardized V-Fuel cryptographic receipt JSON schema, the lock-free stateless metering header protocol (Stateless Metering & Quota) [Hypothesis] (double-spend resistance unresolved: `ISSUES.en.md` Issue #10), and the downstream consumer training profile (`weight_profile.json`) implementing Tier-to-Weight Mapping [Defined] (as a format; Needs empirical validation) (Issue #06).
 
 #### 1. Fast-Path Validation API Specification
 
-External crawlers, RAG pipelines, and pre-training data loaders query the Fast-Path Validation endpoint to verify whether a candidate record $r$ satisfies $V_{\text{fuel}}(r, t) > 0$ in sub-10ms latency via $O(1)$ recursive SNARK verification (Patch-VF-03).
+External crawlers, RAG pipelines, and pre-training data loaders query the Fast-Path Validation endpoint to verify whether a candidate record $r$ satisfies $V_{\text{fuel}}(r, t) > 0$, with a target of sub-10ms latency via $O(1)$-verifier recursive SNARK checking (Patch-VF-03) [Hypothesis] [Needs empirical validation] (prover throughput unresolved: `ISSUES.en.md` Issue #01; current revocation/TTL freshness is a separate state lookup).
 
 ##### 1.1 Endpoint Definition
 
 * **REST Endpoint** : `POST /v1/validate/fast-path`
 * **gRPC Service** : `vfuel.api.v1.ValidationService/VerifyBatch`
-* **Target Latency** : $< 10\text{ ms}$ (p99) for single or micro-batched ($N \le 64$) hash queries.
+* **Target Latency** : $< 10\text{ ms}$ (p99) for single or micro-batched ($N \le 64$) hash queries [Needs empirical validation]. This is a design target under unspecified measurement conditions, not a measured or guaranteed bound (see `ISSUES.en.md` Issue #01).
 
 ##### 1.2 Stateless Metering & Quota Headers (Stateless Metering & Quota)
 
-To eliminate central database locking bottlenecks during high-concurrency validation, callers attach a blind-signed cryptographic quota voucher (`X-VFuel-Quota-Voucher`) to each request. Credit consumption follows the linear metering equation:
+To avoid central database locking bottlenecks during high-concurrency validation [Hypothesis], callers attach a blind-signed cryptographic quota voucher (`X-VFuel-Quota-Voucher`) to each request. Header/signature verification can be lock-free, but preventing concurrent replay of the same voucher (double-spend) across gateways is unresolved (`ISSUES.en.md` Issue #10, "Offline Double-Spend Resistance in Lock-Free Stateless Metering"); until a replay-detection/slashing or state mechanism is specified, quota enforcement — as opposed to signature checking — must be read as conditional. Note that sending a subscriber ID header alongside the voucher also limits unlinkability claims. Credit consumption follows the linear metering equation:
 
 $$
 C_{\text{req}} = c_{\text{base}} + c_{\text{bulk}} \cdot N \cdot \mathbb{I}(\text{Mode} = \text{Stream})
@@ -50,7 +50,7 @@ X-VFuel-Proof-Latency-Ms: 3.4
 
 #### 2. Standardized V-Fuel Receipt JSON Schema (v1.0)
 
-Every validated record returned by the API or bundled inside Apache Arrow / Parquet manifests conforms to the following deterministic JSON schema (with binary equivalents defined in `vfuel_receipt.proto`).
+Every validated record returned by the API or bundled inside Apache Arrow / Parquet manifests conforms to the following JSON schema [Defined] (with binary equivalents defined in `vfuel_receipt.proto`).
 
 ##### 2.1 JSON Schema Definition
 
@@ -220,5 +220,5 @@ $$
 ##### 3.2 Consumer DataLoader Integration Rules
 
 1. **Zero-Weight Hard Gate:** Any record where `validity_gate.is_valid == false` or `revocation_state.rev_code != 0` **MUST** be assigned $\mathcal{L}_{\text{weight}} = 0.0$ and dropped prior to forward-pass batching.
-2. **Contamination Circuit Breaker:** If `provenance_metrics.synthetic_contamination_ratio` ($\rho_{\text{syn}}$) exceeds `hard_cutoff_rho_syn`, the record must be excluded from pre-training epochs to prevent recursive model collapse.
+2. **Contamination Circuit Breaker:** If `provenance_metrics.synthetic_contamination_ratio` ($\rho_{\text{syn}}$) exceeds `hard_cutoff_rho_syn`, the record must be excluded from pre-training epochs, with the intent of mitigating recursive model collapse [Needs empirical validation]. The cutoff value itself is unchanged here; its calibration is unresolved (`ISSUES.en.md` Issue #06) and is 要判断 (to be decided) before being treated as a normative threshold.
 3. **Dynamic Profile Refresh:** Training clusters should poll `/v1/profiles/weight-profile` at epoch boundaries to receive updated decay constants calibrated by [Foundry Core / Proprietary Calibration].

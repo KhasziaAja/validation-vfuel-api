@@ -3,7 +3,9 @@
 
 *[日本語版はこちら (README.ja.md)](./README.ja.md)*
 
-*"Refining primary data is only half the architecture. Without a deterministic, high-throughput egress interface that enforces lineage invariants, prevents poisoning cascades, and calibrates downstream training weights, purified data cannot safely fuel foundation models at scale."*
+> **Maturity tags:** [Defined] = defined in this specification (a definition, not an empirical or legal guarantee); [Hypothesis] = design hypothesis whose mechanism or security property is not yet established; [Not implemented] = no implementation or complete protocol is specified yet; [Needs empirical validation] = requires measurement, calibration, or legal/operational validation. Tags qualify confidence only and do not change the intended meaning of a claim. Where a tag cites `ISSUES.en.md`, read the claim as conditional until that issue is resolved.
+
+*"Refining primary data is only half the architecture. Without a deterministic, high-throughput egress interface designed to enforce lineage invariants, contain poisoning cascades, and calibrate downstream training weights [Hypothesis], purified data cannot safely fuel foundation models at scale."*
 
 --------------------------------------------------------------------------------
 
@@ -14,7 +16,7 @@ While upstream cryptographic provenance oracles verify physical reality and caus
 
 1. **Latency vs. Throughput Mismatch:** Foundation model pipelines require both millisecond-latency single-record validation (Fast-Path Validation) and petabyte-scale bulk ingestion (High-Throughput V-Fuel Ingestion) without verification bottlenecks.
 2. **Lineage Laundering:** Unverified or synthetic records (Tier 3) can be trivially re-hashed or lightly processed inside high-trust enclaves to masquerade as primary physical records (Tier 1).
-3. **Poisoning & Unlearning Cascades:** When delayed data poisoning, copyright infringement, or regulatory deletion requests emerge post-ingestion, downstream models lack a standardized, tamper-resistant revocation and unlearning signal.
+3. **Poisoning & Unlearning Cascades:** When delayed data poisoning, copyright infringement, or regulatory deletion requests emerge post-ingestion, downstream models lack a standardized revocation and unlearning signal whose tamper resistance and downstream enforcement are established [Hypothesis] (see `ISSUES.en.md` Issue #07, "Verifiable Unlearning Compliance").
 
 **Validation & V-Fuel API** defines the open egress interface specification connecting upstream cryptographic provenance ledgers to downstream AI training and inference engines.
 
@@ -30,17 +32,17 @@ The protocol operates strictly as an **egress validation and distribution layer*
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                    VALIDATION & V-FUEL API GATEWAY                      │
 │                                                                         │
-│  1. Fast-Path Validation (O(1) Recursive Proof Folding)                 │
-│     └─ Sub-10ms verification of V_fuel validity & effective Tier        │
+│  1. Fast-Path Validation (target: O(1) proof verification) [Hypothesis]  │
+│     └─ Target sub-10ms verification (see ISSUES #01)        │
 │                                                                         │
 │  2. High-Throughput V-Fuel Ingestion (Arrow / Parquet / gRPC)           │
-│     └─ Lossless Permutation Watermarking & Delta-Sync CDC Cursors       │
+│     └─ Permutation watermarking [Hypothesis] & CDC cursors [Hypothesis]       │
 │                                                                         │
 │  3. Cascading Revocation Webhook (Quarantine -> Hard Revocation)        │
 │     └─ Threshold-multisig poisoning isolation & Merkle-DAG propagation  │
 │                                                                         │
-│  4. Stateless Metering & Quota Control                                  │
-│     └─ Zero-lock cryptographic quota verification via API headers       │
+│  4. Stateless Metering & Quota Control [Hypothesis]                     │
+│     └─ Lock-free header verification; double-spend open (ISSUES #10)       │
 └───────────────────────────────┬─────────────────────────────────────────┘
                                 │
         ┌───────────────────────┴───────────────────────┐
@@ -51,7 +53,8 @@ The protocol operates strictly as an **egress validation and distribution layer*
 
 --------------------------------------------------------------------------------
 
-#### 3. Core Mathematical Model (Tier 1 Reference Skeleton)
+#### 3. Core Mathematical Model (Tier 1 Reference Skeleton) [Defined]
+The equations in this section are definitions [Defined]. Their parameters, calibration, and the performance/security properties of mechanisms implementing them carry the separate tags noted below; a defined equation does not by itself establish those properties.
 ##### 3.1 V-Fuel Validity Gate ($V_{\text{fuel}}$)
 For any queried record $r$ at evaluation timestamp $t$, the API computes the composite validity and purity gate $V_{\text{fuel}}(r, t)$:
 
@@ -59,16 +62,16 @@ $$V_{\text{fuel}}(r, t) = \mathbb{I}\left( \text{Rev}(r, t) = 0 \right) \cdot \m
 
 * $\mathbb{I}(\text{Rev}(r, t) = 0) \in \{0, 1\}$: Binary revocation gate. Drops immediately to $0$ if record $r$ or any ancestor node enters Quarantine ($\text{Rev}=1$) or HardRevoked ($\text{Rev}=2$).
 * $\mathbb{I}(t - t_{\text{issue}}(r) \le \text{TTL}(\text{Tier}_{\text{eff}})) \in \{0, 1\}$: Temporal freshness gate enforcing tier-specific Time-To-Live bounds.
-* $T_{\text{hash}}(r) \in [0, 1]$: Upstream cryptographic provenance score verified via $O(1)$ recursive SNARK folding (Patch-VF-03).
+* $T_{\text{hash}}(r) \in [0, 1]$: Upstream cryptographic provenance score, intended to be verified via $O(1)$-verifier recursive SNARK folding (Patch-VF-03) [Hypothesis] [Needs empirical validation]. Prover throughput keeping up with ingestion is unresolved (see `ISSUES.en.md` Issue #01, "Resolving Prover Bottlenecks in Recursive SNARK Folding"); current revocation/TTL freshness is a separate state lookup, not covered by the static folded proof alone.
 * $\eta_{\text{tier}}(\text{Tier}_{\text{eff}}) \in (0, 1]$: Effective assurance tier ceiling multiplier (Tier 1: $1.0$; Tier 2 and Tier 3 calibrated via [Foundry Core / Proprietary Calibration]).
 
 ##### 3.2 Weakest-Link Provenance Invariant (Patch-VF-04)
-To prevent lineage laundering (promoting Tier 3 inputs into Tier 1 outputs via trivial post-processing), the effective assurance tier $\text{Tier}_{\text{eff}}(r) \in \{1, 2, 3\}$ (where $1$ denotes highest assurance) is bounded by the lowest-assurance ancestor in its Merkle-DAG parent set $\mathcal{P}(r)$:
+To prevent lineage laundering (promoting Tier 3 inputs into Tier 1 outputs via trivial post-processing) — conditional on the ancestor set being complete and correctly anchored [Defined] (as a rule; Hypothesis as a system property) — the effective assurance tier $\text{Tier}_{\text{eff}}(r) \in \{1, 2, 3\}$ (where $1$ denotes highest assurance) is bounded by the lowest-assurance ancestor in its Merkle-DAG parent set $\mathcal{P}(r)$:
 
 $$\text{Tier}_{\text{eff}}(r) = \max\left( \text{Tier}_{\text{proc}}(r),\; \max_{p \in \mathcal{P}(r)} \text{Tier}_{\text{eff}}(p) \right)$$
 
 ##### 3.3 Two-Stage Cascading Revocation (Patch-VF-02)
-To prevent adversarial "forced unlearning" (lobotomy) attacks via spoofed revocation alerts, revocation state transitions $\text{Rev}(r, t) \in \{0: \text{Valid},\; 1: \text{Quarantine},\; 2: \text{HardRevoked}\}$ require multi-party threshold signatures $W_{\text{sig}}(r, t)$ and an escrow dispute window $\Delta T_{\text{escrow}}$:
+To mitigate adversarial "forced unlearning" (lobotomy) attacks via spoofed revocation alerts [Hypothesis] [Needs empirical validation] — escrow-window sizing is unresolved (see `ISSUES.en.md` Issue #03, "Optimal Sizing of the Quarantine Escrow Window") and downstream unlearning compliance cannot yet be verified (Issue #07) — revocation state transitions $\text{Rev}(r, t) \in \{0: \text{Valid},\; 1: \text{Quarantine},\; 2: \text{HardRevoked}\}$ require multi-party threshold signatures $W_{\text{sig}}(r, t)$ and an escrow dispute window $\Delta T_{\text{escrow}}$:
 
 $$\text{Rev}_{\text{local}}(r, t) = \begin{cases} 0 \text{ (Valid)} & \text{if } W_{\text{sig}}(r, t) < \theta_{\text{soft}} \\[8pt] 1 \text{ (Quarantine)} & \text{if } \theta_{\text{soft}} \le W_{\text{sig}}(r, t) < \theta_{\text{hard}} \;\lor\; \left( W_{\text{sig}}(r, t) \ge \theta_{\text{hard}} \;\land\; t - t_{\text{trig}} < \Delta T_{\text{escrow}} \right) \\[8pt] 2 \text{ (HardRevoked)} & \text{if } W_{\text{sig}}(r, t) \ge \theta_{\text{hard}} \;\land\; t - t_{\text{trig}} \ge \Delta T_{\text{escrow}} \;\land\; \text{Dispute}(r) = 0 \end{cases}$$
 
@@ -83,7 +86,7 @@ Downstream training engines calibrate gradient updates using the reference loss 
 
 $$\mathcal{L}_{\text{weight}}(r, t) = \eta_{\text{tier}}\left(\text{Tier}_{\text{eff}}(r)\right) \cdot \exp\left( -\lambda_{\text{decay}} \cdot \frac{t - t_{\text{issue}}(r)}{\text{TTL}(\text{Tier}_{\text{eff}})} \right) \cdot \left( 1 - \rho_{\text{syn}}(r) \right)^{\beta}$$
 
-where $\rho_{\text{syn}}(r) \in [0, 1)$ represents the upstream synthetic contamination ratio across the record's ancestry.
+where $\rho_{\text{syn}}(r) \in [0, 1)$ represents the upstream synthetic contamination ratio across the record's ancestry. This weighting profile is [Defined] as a formula; its sampling quotas, decay constants, and contamination thresholds are [Needs empirical validation] and remain empirically uncalibrated (see `ISSUES.en.md` Issue #06, "Empirical Domain Calibration of Tier-to-Weight Mapping").
 
 --------------------------------------------------------------------------------
 
@@ -104,7 +107,7 @@ The architectural validity of this specification is falsified if:
 --------------------------------------------------------------------------------
 
 #### 5. Two-Tier Repository Architecture
-To prevent adversarial reverse-engineering, scraper sybil attacks, and threshold gaming, the specification separates public interface standards from proprietary operational controls:
+To mitigate adversarial reverse-engineering, scraper sybil attacks, and threshold gaming [Hypothesis] — whether non-public calibration in fact prevents gaming, and at what cost to third-party verifiability, is not established here — the specification separates public interface standards from proprietary operational controls:
 
 | Tier | Licensing & Visibility | Included Specifications & Components |
 | ------ | ------ | ------ |
