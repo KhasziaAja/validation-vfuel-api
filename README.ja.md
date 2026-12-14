@@ -64,7 +64,13 @@ $$\text{Tier}_{\text{eff}}(r) = \max\left( \text{Tier}_{\text{proc}}(r),\; \max_
 ##### 3.3 2段階連鎖リコール状態遷移（Cascading Revocation: Patch-VF-02）
 偽造されたリコール通知による競合AIモデルの「強制記憶消去（Lobotomy攻撃）」を防ぐため、リコール状態 $\text{Rev}(r, t) \in \{0: \text{Valid},\; 1: \text{Quarantine},\; 2: \text{HardRevoked}\}$ の遷移には、独立ノード群による閾値マルチシグ署名ウェイト $W_{\text{sig}}(r, t)$ と異議申し立てエスクロー窓 $\Delta T_{\text{escrow}}$ を必須とする。
 
-$$\text{Rev}(r, t) = \begin{cases} 0 \text{ (Valid)} & \text{if } W_{\text{sig}}(r, t) < \theta_{\text{soft}} \\[8pt] 1 \text{ (Quarantine)} & \text{if } \theta_{\text{soft}} \le W_{\text{sig}}(r, t) < \theta_{\text{hard}} \;\lor\; \left( W_{\text{sig}}(r, t) \ge \theta_{\text{hard}} \;\land\; t - t_{\text{trig}} < \Delta T_{\text{escrow}} \right) \\[8pt] 2 \text{ (HardRevoked)} & \text{if } W_{\text{sig}}(r, t) \ge \theta_{\text{hard}} \;\land\; t - t_{\text{trig}} \ge \Delta T_{\text{escrow}} \;\land\; \text{Dispute}(r) = 0 \end{cases}$$
+$$\text{Rev}_{\text{local}}(r, t) = \begin{cases} 0 \text{ (Valid)} & \text{if } W_{\text{sig}}(r, t) < \theta_{\text{soft}} \\[8pt] 1 \text{ (Quarantine)} & \text{if } \theta_{\text{soft}} \le W_{\text{sig}}(r, t) < \theta_{\text{hard}} \;\lor\; \left( W_{\text{sig}}(r, t) \ge \theta_{\text{hard}} \;\land\; t - t_{\text{trig}} < \Delta T_{\text{escrow}} \right) \\[8pt] 2 \text{ (HardRevoked)} & \text{if } W_{\text{sig}}(r, t) \ge \theta_{\text{hard}} \;\land\; t - t_{\text{trig}} \ge \Delta T_{\text{escrow}} \;\land\; \text{Dispute}(r) = 0 \end{cases}$$
+
+上記のケース分けは、$r$ 自身に対する署名のみで決まる**局所状態**の定義である。$V_{\text{fuel}}$ ゲートが用いるリコール状態 $\text{Rev}(r, t)$ は、Merkle-DAG 上の全祖先集合 $\text{Anc}(r)$（$\mathcal{P}(r)$ は直接の親集合）への推移的閉包として定義する：
+
+$$\text{Rev}(r, t) = \max_{u \in \text{Anc}(r) \cup \{r\}} \text{Rev}_{\text{local}}(u, t) = \max\left( \text{Rev}_{\text{local}}(r, t),\; \max_{p \in \mathcal{P}(r)} \text{Rev}(p, t) \right)$$
+
+ここで空の親集合に対する最大値は $0$ とする。したがって $\text{Rev}(r, t) = 0$ であるのは $r$ と全祖先が Valid の場合に限られ、祖先のいずれかが Quarantine であれば $\text{Rev}(r, t) \ge 1$、HardRevoked であれば $\text{Rev}(r, t) = 2$ となり、$r$ 自身への署名がなくてもゲート $\mathbb{I}(\text{Rev}(r, t) = 0)$ は $0$ へ落ちる。これは Data Lineage & Provenance Spec（Layer 1.8）の $T_{\text{lineage}}$ ゲート $\mathbb{I}\left( \max_{u \in \text{Anc}(r) \cup \{r\}} \text{Rev}(u, t) = 0 \right)$ と同じ祖先全体への max の形であり、$\text{Rev}$ 自体が祖先閉包済みのためその最大値は $\text{Rev}(r, t)$ に等しく、両ゲートは一致する。
 
 ##### 3.4 受け手側・標準損失重み付け関数（Tier-to-Weight Mapping）
 下流の学習エンジンは、参照用の損失重み関数 $\mathcal{L}_{\text{weight}}(r, t)$ を用いて勾配更新の寄与度を校正する。

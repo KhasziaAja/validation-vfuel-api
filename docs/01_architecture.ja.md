@@ -96,7 +96,13 @@ $$\text{Tier}_{\text{eff}}(r) = \max\left( \text{Tier}_{\text{proc}}(r),\; \max_
 
 独立検証ノード群の署名ウェイト総和 $W_{\text{sig}}(r, t)$、最初の閾値超過トリガー時刻 $t_{\text{trig}}$、および異議申し立てフラグ $\text{Dispute}(r) \in \{0, 1\}$ により、リコール状態 $\text{Rev}(r, t) \in \{0, 1, 2\}$ は以下の状態遷移に従う。
 
-$$\text{Rev}(r, t) = \begin{cases} 0 \text{ (Valid)} & \text{if } W_{\text{sig}}(r, t) < \theta_{\text{soft}} \\[8pt] 1 \text{ (Quarantine)} & \text{if } \theta_{\text{soft}} \le W_{\text{sig}}(r, t) < \theta_{\text{hard}} \;\lor\; \left( W_{\text{sig}}(r, t) \ge \theta_{\text{hard}} \;\land\; t - t_{\text{trig}} < \Delta T_{\text{escrow}} \right) \\[8pt] 2 \text{ (HardRevoked)} & \text{if } W_{\text{sig}}(r, t) \ge \theta_{\text{hard}} \;\land\; t - t_{\text{trig}} \ge \Delta T_{\text{escrow}} \;\land\; \text{Dispute}(r) = 0 \end{cases}$$
+$$\text{Rev}_{\text{local}}(r, t) = \begin{cases} 0 \text{ (Valid)} & \text{if } W_{\text{sig}}(r, t) < \theta_{\text{soft}} \\[8pt] 1 \text{ (Quarantine)} & \text{if } \theta_{\text{soft}} \le W_{\text{sig}}(r, t) < \theta_{\text{hard}} \;\lor\; \left( W_{\text{sig}}(r, t) \ge \theta_{\text{hard}} \;\land\; t - t_{\text{trig}} < \Delta T_{\text{escrow}} \right) \\[8pt] 2 \text{ (HardRevoked)} & \text{if } W_{\text{sig}}(r, t) \ge \theta_{\text{hard}} \;\land\; t - t_{\text{trig}} \ge \Delta T_{\text{escrow}} \;\land\; \text{Dispute}(r) = 0 \end{cases}$$
+
+上記のケース分けは、$r$ 自身に対する署名のみで決まる**局所状態**の定義である。$V_{\text{fuel}}$ ゲートが用いるリコール状態 $\text{Rev}(r, t)$ は、Merkle-DAG 上の全祖先集合 $\text{Anc}(r)$（$\mathcal{P}(r)$ は直接の親集合）への推移的閉包として定義する：
+
+$$\text{Rev}(r, t) = \max_{u \in \text{Anc}(r) \cup \{r\}} \text{Rev}_{\text{local}}(u, t) = \max\left( \text{Rev}_{\text{local}}(r, t),\; \max_{p \in \mathcal{P}(r)} \text{Rev}(p, t) \right)$$
+
+ここで空の親集合に対する最大値は $0$ とする。したがって $\text{Rev}(r, t) = 0$ であるのは $r$ と全祖先が Valid の場合に限られ、祖先のいずれかが Quarantine であれば $\text{Rev}(r, t) \ge 1$、HardRevoked であれば $\text{Rev}(r, t) = 2$ となり、$r$ 自身への署名がなくてもゲート $\mathbb{I}(\text{Rev}(r, t) = 0)$ は $0$ へ落ちる。これは Data Lineage & Provenance Spec（Layer 1.8）の $T_{\text{lineage}}$ ゲート $\mathbb{I}\left( \max_{u \in \text{Anc}(r) \cup \{r\}} \text{Rev}(u, t) = 0 \right)$ と同じ祖先全体への max の形であり、$\text{Rev}$ 自体が祖先閉包済みのためその最大値は $\text{Rev}(r, t)$ に等しく、両ゲートは一致する。
 
 ##### 3.4 受け手側・標準損失重み付け関数（Tier-to-Weight Mapping）
 
