@@ -3,7 +3,7 @@
 *[English Version (ISSUES.en.md)](./ISSUES.en.md)*
 
 **ドキュメントID** : VFUEL-API-ISSUES  
-**適用範囲** : Public Tier 1 仕様（MIT License）  
+**適用範囲** : Public 仕様（MIT License）  
 **設計補助** : AI-Assisted Structural Engineering
 
 本書は、**Validation & V-Fuel API（蒸留済み高純度データ給水・検証インターフェース仕様）**をペタバイト規模の基盤モデル学習パイプラインへスケールさせるために解決すべき、10個の未解決の暗号学・分散システム・機械学習安全・法務エンジニアリング課題（Issue #01 〜 Issue #10）を列挙するものである。外部の研究者、暗号学者、およびシステムエンジニアによる形式証明、回路実装、または Pull Request の提出を歓迎する。
@@ -34,16 +34,16 @@
 
 #### レイヤー C：基盤モデル適合と外部標準との相互運用性
 
-##### Issue #06: [Machine Learning / AI Safety] Tier-to-Weight Mapping のドメイン別実証校正
+##### Issue #06: [Machine Learning / AI Safety] Assurance-Level-to-Weight Mapping のドメイン別実証校正
 * **未解決の壁：** `weight_profile.json` は構造的な損失重み付け方程式 $\mathcal{L}_{\text{weight}}(r, t)$ を定義しているが、異なるモデルドメイン（汎用言語モデル、バイオ・医療基盤モデル、コード生成モデル）ごとの最適なサンプリング割当比率と減衰定数は実証的に未校正である。
-* **目標成果物：** マルチエポック学習ランにおける Tier 1 / Tier 2 混合比率、合成データ混入閾値（$\rho_{\text{syn}}$）、およびパープレキシティ発散（モデル崩壊）の関係を定量化する再現可能なスケーリング則ベンチマーク。
+* **目標成果物：** マルチエポック学習ランにおける Assurance Level A / Assurance Level B 混合比率、合成データ混入閾値（$\rho_{\text{syn}}$）、およびパープレキシティ発散（モデル崩壊）の関係を定量化する再現可能なスケーリング則ベンチマーク。
 
 ##### Issue #07: [Enforcement / Confidential Computing] TEEクリーンルームを介した「検証可能なアンラーニング遵守証明」
 * **未解決の壁：** 外部の AI 企業がプライベート GPU クラスターへ V-Fuel ペイロードをダウンロードした後、API 側は `HARD_REVOKED` Webhook 指令が実際に遵守されたか無視されたかを独立して検証できない。
 * **目標成果物：** コンフィデンシャル・コンピューティング／信頼実行環境（TEE）を活用し、チェックポイントの署名前に学習データマニフェストからすべての失効済み Merkle-DAG ルートが除外されていることを証明するリモートアテステーション（遠隔証明）遵守プロトコル。
 
 ##### Issue #08: [Interoperability / Standards] 外部来歴標準規格（C2PA / W3C VC）とのサブ秒単位「双方向失効同期ブリッジ」
-* **未解決の壁：** 外部クレデンシャル（C2PA マニフェストや W3C Verifiable Credentials 等）を Tier 3 入力として V-Fuel へブリッジする際、外部の証明書失効リスト（CRL / OCSP）のポーリングが非同期であると、外部で無効化されたレコードが下流の AI パイプライン内で有効なまま流通し続ける時間的脆弱性ウィンドウが生じる。
+* **未解決の壁：** 外部クレデンシャル（C2PA マニフェストや W3C Verifiable Credentials 等）を Assurance Level C 入力として V-Fuel へブリッジする際、外部の証明書失効リスト（CRL / OCSP）のポーリングが非同期であると、外部で無効化されたレコードが下流の AI パイプライン内で有効なまま流通し続ける時間的脆弱性ウィンドウが生じる。
 * **目標成果物：** 外部の CRL/OCSP 更新を翻訳し、すべての下流子孫 Merkle-DAG ノードに対してサブ秒単位で `QUARANTINE` シグナルを伝播するクロスプロトコル失効ブリッジ仕様。
 
 #### レイヤー D：プライバシー法務適合とロックフリー・ステートレス課金

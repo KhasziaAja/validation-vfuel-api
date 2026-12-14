@@ -3,10 +3,10 @@
 [*日本語版 (03_schema_consumer.ja.md)*](./03_schema_consumer.ja.md)
 
 **Document ID** : VFUEL-API-03
-**Scope** : Public Tier 1 Specification (MIT License)
+**Scope** : Public Specification (MIT License)
 **Engineering Note** : AI-Assisted Structural Engineering
 
-This document defines the REST/gRPC API endpoints for Fast-Path Validation, the standardized V-Fuel cryptographic receipt JSON schema, the lock-free stateless metering header protocol (Stateless Metering & Quota) [Hypothesis] (double-spend resistance unresolved: `ISSUES.en.md` Issue #10), and the downstream consumer training profile (`weight_profile.json`) implementing Tier-to-Weight Mapping [Defined] (as a format; Needs empirical validation) (Issue #06).
+This document defines the REST/gRPC API endpoints for Fast-Path Validation, the standardized V-Fuel cryptographic receipt JSON schema, the lock-free stateless metering header protocol (Stateless Metering & Quota) [Hypothesis] (double-spend resistance unresolved: `ISSUES.en.md` Issue #10), and the downstream consumer training profile (`weight_profile.json`) implementing Assurance-Level-to-Weight Mapping [Defined] (as a format; Needs empirical validation) (Issue #06).
 
 #### 1. Fast-Path Validation API Specification
 
@@ -92,7 +92,7 @@ Every validated record returned by the API or bundled inside Apache Arrow / Parq
     "effective_tier": {
       "type": "integer",
       "enum": [1, 2, 3],
-      "description": "Effective assurance rank bounded by Weakest-Link Provenance Invariant (Patch-VF-04)."
+      "description": "Effective Assurance Level encoded numerically (1 = A, strongest; 2 = B; 3 = C, weakest), pulled down to the weakest link by the Weakest-Link Provenance Invariant (Patch-VF-04). Field name retained for schema compatibility."
     },
     "revocation_state": {
       "type": "object",
@@ -175,10 +175,10 @@ Every validated record returned by the API or bundled inside Apache Arrow / Parq
 To operationalize the consumer loss weighting equation $\mathcal{L}_{\text{weight}}(r, t)$, the API distributes a machine-readable calibration manifest (`GET /v1/profiles/weight-profile`) consumed directly by PyTorch / JAX data loaders.
 
 $$
-\mathcal{L}_{\text{weight}}(r, t) = \eta_{\text{tier}}\left(\text{Tier}_{\text{eff}}(r)\right) \cdot \exp\left( -\lambda_{\text{decay}} \cdot \frac{t - t_{\text{issue}}(r)}{\text{TTL}(\text{Tier}_{\text{eff}})} \right) \cdot \left( 1 - \rho_{\text{syn}}(r) \right)^{\beta}
+\mathcal{L}_{\text{weight}}(r, t) = \eta_{\text{assurance}}\left(\text{Assurance}_{\text{eff}}(r)\right) \cdot \exp\left( -\lambda_{\text{decay}} \cdot \frac{t - t_{\text{issue}}(r)}{\text{TTL}(\text{Assurance}_{\text{eff}})} \right) \cdot \left( 1 - \rho_{\text{syn}}(r) \right)^{\beta}
 $$
 
-##### 3.1 Profile Manifest Structure (Tier 1 Reference Template)
+##### 3.1 Profile Manifest Structure (Public Reference Template)
 
 ```json
 {

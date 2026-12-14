@@ -4,7 +4,7 @@
 
 **ドキュメントID** : VFUEL-API-02
 
-**適用範囲** : Public Tier 1 仕様（MIT License）
+**適用範囲** : Public 仕様（MIT License）
 
 **設計補助** : AI-Assisted Structural Engineering
 
@@ -17,7 +17,7 @@
 ```text
 [Validation & V-Fuel API Gateway]
   ├─ 制御・証明プレーン (gRPC / HTTP2 Stream)
-  │   ├─ Apache Arrow IPC RecordBatches (レシート, Tier_eff, 再帰的SNARK証明)
+  │   ├─ Apache Arrow IPC RecordBatches (レシート, Assurance_eff, 再帰的SNARK証明)
   │   └─ 無歪み順列トレーシング配列 (Patch-VF-01)
   │
   └─ データ実体プレーン (分離されたゼロエグレス転送)
@@ -40,7 +40,7 @@
 
 #### 2. ステートレス差分同期カーソルプロトコル（CDC）
 
-連続学習パイプラインでは、新規追加レコード、保証ランクの昇格（完全な再監査を経て Tier 3 から Tier 1 へ再蒸留・昇格したレコード）、およびリコール状態の変更を、重複取り込みや欠損なく決定論的に同期する必要がある。この exactly-once 性質は要件であって確立した保証ではない[仮説][未実装]。DAG分岐とネットワーク分断下では未解決である（`ISSUES.ja.md` Issue #05「Exactly-Once Consistency in Stateless CDC Cursors Across DAG Branches」参照）。カーソルの真正性、tombstone の保持・失効、カーソル巻き戻しへの防御も未規定であり、Issue #05 が解決するまで exactly-once セマンティクスに依存すべきではない。
+連続学習パイプラインでは、新規追加レコード、保証ランクの昇格（完全な再監査を経て Assurance Level C から Assurance Level A へ再蒸留・昇格したレコード）、およびリコール状態の変更を、重複取り込みや欠損なく決定論的に同期する必要がある。この exactly-once 性質は要件であって確立した保証ではない[仮説][未実装]。DAG分岐とネットワーク分断下では未解決である（`ISSUES.ja.md` Issue #05「Exactly-Once Consistency in Stateless CDC Cursors Across DAG Branches」参照）。カーソルの真正性、tombstone の保持・失効、カーソル巻き戻しへの防御も未規定であり、Issue #05 が解決するまで exactly-once セマンティクスに依存すべきではない。
 
 ##### 2.1 ハイブリッド論理時計（HLC）＆ DAG トポロジカルカーソル
 
@@ -63,7 +63,7 @@ API は同期状態を、受け手側（Consumer）が保持する不透明か�
 | `op_type` | イベントの意味論 | 受け手側（Consumer）パイプラインのアクション |
 | ------ | ------ | ------ |
 | `INSERT` | $V_{\text{fuel}}(r, t) > 0$ を満たす新規アンカー済み V-Fuel レコード。 | アクティブな学習／RAG 取り込みキューへレコードを追加する。 |
-| `UPGRADE` | 既存レコードが完全な再監査を通過し、$\text{Tier}_{\text{eff}}$ が昇格。 | 再サンプリングするか、損失重み $\mathcal{L}_{\text{weight}}(r, t)$ を上方修正する。 |
+| `UPGRADE` | 既存レコードが完全な再監査を通過し、$\text{Assurance}_{\text{eff}}$ が昇格。 | 再サンプリングするか、損失重み $\mathcal{L}_{\text{weight}}(r, t)$ を上方修正する。 |
 | `QUARANTINE` | レコードまたは祖先が $\text{Rev}(r, t) = 1$（隔離警告）に到達。 | 新規バッチサンプリングを即時停止し、ステージングバッファへ隔離保留する。 |
 | `REVOKE` | レコードまたは祖先が $\text{Rev}(r, t) = 2$（HardRevoked）に到達。 | ストレージからパージし、機械学習の忘却処理（アンラーニング）または学習除外を実行する。 |
 | `RESTORE` | 異議審査により申し立てが認容され（$\text{Dispute}(r) = 1$ かつ異議認容確定）、$\text{Rev} = 0$ へ復帰。 | ステージング隔離を解除し、通常の取り込み処理を再開する。 |

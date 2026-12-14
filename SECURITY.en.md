@@ -3,26 +3,26 @@
 *[日本語版 (SECURITY.ja.md)](./SECURITY.ja.md)*
 
 **Document ID** : VFUEL-API-SEC
-**Scope** : Public Tier 1 Specification & Tier 2 Boundary Governance
+**Scope** : Public Specification & Foundry Core Boundary Governance
 **Engineering Note** : AI-Assisted Structural Engineering
 
-#### 1. Two-Tier Architectural Security Boundary
+#### 1. Public / Foundry Core Architectural Security Boundary
 
-To neutralize scraping exploitation, Sybil revocation attacks, and lineage laundering without compromising open protocol interoperability, the **Validation & V-Fuel API** enforces a strict separation between **Public Tier 1 Specifications** and **Proprietary Tier 2 Calibration (\[Foundry Core / Proprietary Calibration\])**.
+To neutralize scraping exploitation, Sybil revocation attacks, and lineage laundering without compromising open protocol interoperability, the **Validation & V-Fuel API** enforces a strict separation between **Public Specifications** and **Proprietary Foundry Core Calibration (\[Foundry Core / Proprietary Calibration\])**.
 
 | Layer | Visibility | Governed Components |
 | ------ | ------ | ------ |
-| **Tier 1 (Public Spec)** | **Open (MIT License)** | Egress architecture, 4 system boundaries, defense logic (Patch-VF-01 – 05), structural equations ($V_{\text{fuel}}, \text{Tier}_{\text{eff}}, \text{Rev}, \mathcal{L}_{\text{weight}}$), REST/gRPC schemas, CDC cursors, and webhook verification rules. |
-| **Tier 2 (Foundry Core)** | **Restricted / Proprietary** | Dynamic revocation thresholds ($\theta_{\text{soft}}, \theta_{\text{hard}}$), escrow dispute window durations ($\Delta T_{\text{escrow}}$), tier-specific TTLs, decay constants ($\lambda_{\text{decay}}, \beta$), permutation watermark derivation keys ($\pi_{u,\nu}$), and dynamic metering rates ($c_{\text{base}}, c_{\text{bulk}}$). |
+| **Public Spec** | **Open (MIT License)** | Egress architecture, 4 system boundaries, defense logic (Patch-VF-01 – 05), structural equations ($V_{\text{fuel}}, \text{Assurance}_{\text{eff}}, \text{Rev}, \mathcal{L}_{\text{weight}}$), REST/gRPC schemas, CDC cursors, and webhook verification rules. |
+| **Foundry Core** | **Restricted / Proprietary** | Dynamic revocation thresholds ($\theta_{\text{soft}}, \theta_{\text{hard}}$), escrow dispute window durations ($\Delta T_{\text{escrow}}$), assurance-level-specific TTLs, decay constants ($\lambda_{\text{decay}}, \beta$), permutation watermark derivation keys ($\pi_{u,\nu}$), and dynamic metering rates ($c_{\text{base}}, c_{\text{bulk}}$). |
 
 #### 2. Vulnerability Reporting Policy (Coordinated Disclosure)
 
-We welcome security disclosures from cryptographers, distributed systems researchers, and ML safety engineers targeting the **Tier 1 Specification** or reference verification circuits.
+We welcome security disclosures from cryptographers, distributed systems researchers, and ML safety engineers targeting the **Public Specification** or reference verification circuits.
 
 ##### 2.1 In-Scope Vulnerability Classes
 
 * **Cryptographic Soundness Flaws:** Forgery vectors in recursive SNARK folding circuits (Patch-VF-03) or threshold multi-signature revocation proofs (Patch-VF-02).
-* **Invariant Bypasses:** Methods allowing Tier 3 inputs to bypass the Weakest-Link Provenance Invariant (Patch-VF-04) without full re-distillation anchoring.
+* **Invariant Bypasses:** Methods allowing Assurance Level C inputs to bypass the Weakest-Link Provenance Invariant (Patch-VF-04) without full re-distillation anchoring.
 * **Replay & State Desynchronization:** Exploits enabling monotonic nonce rollbacks or Exactly-Once violations in stateless CDC cursors (`sync_cursor`).
 * **Metering Double-Spend Exploits:** Cryptographic attacks allowing concurrent quota replay across distributed gateways (Issue #10).
 
@@ -37,7 +37,7 @@ We welcome security disclosures from cryptographers, distributed systems researc
 * Encrypt reports using the Security Response PGP key below and transmit via institutional security channels.
 * Acknowledge receipt within **48 hours**; structural patches are coordinated prior to public advisory publication.
 
-#### 3. Institutional Access & Enterprise Ingestion Provisioning (Tier 2)
+#### 3. Institutional Access & Enterprise Ingestion Provisioning (Foundry Core)
 
 Foundation model laboratories, sovereign research consortia, and enterprise RAG operators requiring high-throughput bulk ingestion (`> 100,000 req/s`), regional zero-egress cloud peering (S3 / GCS / R2), or TEE clean-room unlearning attestation (Issue #07) must undergo institutional onboarding.
 
