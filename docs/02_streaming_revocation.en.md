@@ -8,7 +8,7 @@
 
 **Engineering Note** : AI-Assisted Structural Engineering
 
-This document defines the transport protocols for petabyte-scale bulk data ingestion (High-Throughput V-Fuel Ingestion), stateless Change Data Capture (CDC) synchronization cursors, lossless subscriber watermarking (Patch-VF-01), and the two-stage threshold revocation webhook protocol (Patch-VF-02).
+This document defines the transport protocols for petabyte-scale bulk data ingestion (High-Throughput V-Fuel Ingestion), stateless Change Data Capture (CDC) synchronization cursors [Hypothesis] (exactly-once delivery unresolved: `ISSUES.en.md` Issue #05), permutation-based subscriber watermarking (Patch-VF-01) [Hypothesis] (attribution under shuffling/sub-sampling unresolved: Issue #02), and the two-stage threshold revocation webhook protocol (Patch-VF-02) [Defined] (as a protocol).
 
 --------------------------------------------------------------------------------
 
@@ -31,16 +31,16 @@ To avoid egress bandwidth bottlenecks when streaming multi-million-record datase
 * **Snapshot Batch Mode (`Apache Parquet` + `Merkle-ZKP Manifest`):** Recommended for offline pre-training epochs. Delivers partitioned Parquet files accompanied by a root manifest signed by the issuing provenance oracle.
 
 ##### 1.2 Lossless Permutation Watermarking (Patch-VF-01)
-To prevent unauthorized scraping and commercial repackaging of V-Fuel corpora without altering a single bit of scientific, financial, or textual payloads:
-1. **Bit-Exact Payload Preservation:** Underlying data records $r \in B$ within a batch $B$ of size $N$ are never modified, rounded, or injected with synthetic noise.
+To deter and, conditionally, attribute unauthorized scraping and commercial repackaging of V-Fuel corpora without altering the payload records themselves [Hypothesis] (see `ISSUES.en.md` Issue #02):
+1. **Bit-Exact Payload Preservation [Defined]:** Underlying data records $r \in B$ within a batch $B$ of size $N$ are specified not to be modified, rounded, or injected with synthetic noise. (Canary records in item 3 are additional records; the delivered stream therefore differs from the original corpus by insertion and ordering, even though each original record is bit-exact.)
 2. **Cryptographic Permutation Ordering:** For subscriber identity $u$ and batch session nonce $\nu$, the gateway applies a keyed pseudo-random permutation $\pi_{u, \nu}$ to the delivery order of records within the Arrow RecordBatch or Parquet row group:
 $$\text{Stream}_{u}(B) = \pi_{u, \nu}(B), \quad H(\pi_{u, \nu}) \ge \log_2(N!) - \epsilon_{\text{coll}}$$
-3. **Canary Seed Allocation:** Each subscriber stream includes a deterministic subset of valid, low-frequency primary records (Canary Seeds) unique to subscriber $u$'s allocation schedule, enabling mathematical attribution if leaked corpora appear in unauthorized third-party datasets. *(Note: Permutation key derivation and canary allocation schedules reside in [Foundry Core / Proprietary Calibration].)*
+3. **Canary Seed Allocation:** Each subscriber stream includes a deterministic subset of valid, low-frequency primary records (Canary Seeds) unique to subscriber $u$'s allocation schedule, enabling attribution — conditional on order/canary information surviving the leak [Hypothesis] — if leaked corpora appear in unauthorized third-party datasets. Attribution after adversarial shuffling or sub-sampling is unresolved (see `ISSUES.en.md` Issue #02, "Formalizing Bit-Exact Lossless Subscriber Tracing"). *(Note: Permutation key derivation and canary allocation schedules reside in [Foundry Core / Proprietary Calibration].)*
 
 --------------------------------------------------------------------------------
 
 #### 2. Stateless Delta-Sync Cursor Protocol (CDC)
-Continual learning pipelines require deterministic synchronization of newly ingested records, tier upgrades (re-distilled records promoted from Tier 3 to Tier 1), and revocation state changes without duplicate ingestion or missed updates.
+Continual learning pipelines require deterministic synchronization of newly ingested records, tier upgrades (re-distilled records promoted from Tier 3 to Tier 1), and revocation state changes without duplicate ingestion or missed updates. That exactly-once property is a requirement, not an established guarantee [Hypothesis] [Not implemented]: it remains unresolved across DAG branches and network partitions (see `ISSUES.en.md` Issue #05, "Exactly-Once Consistency in Stateless CDC Cursors Across DAG Branches"). Cursor authenticity, retention/expiry of tombstones, and protection against cursor rollback are likewise not yet specified, so consumers should not rely on exactly-once semantics until Issue #05 is resolved.
 
 ##### 2.1 Hybrid Logical Clock & DAG Topological Cursor
 The API encodes synchronization state into an opaque, stateless base64url cursor token (`sync_cursor`) maintained by the consumer:
@@ -77,7 +77,7 @@ To neutralize adversarial "forced unlearning" (lobotomy) attacks while rapidly c
                     ▼  (Signer Weight W_sig >= θ_soft)
 ┌───────────────────────────────────────────────────────────────────┐
 │ STAGE 1: QUARANTINE (Rev = 1 / Soft-Freeze)                       │
-│ - Latency: Sub-second Webhook push                                │
+│ - Latency target: sub-second Webhook push [Needs empirical validation] │
 │ - Effect: Halts new ingestion & RAG retrieval (V_fuel -> 0)       │
 │ - Constraint: MUST NOT trigger destructive model unlearning       │
 └───────────────────┬───────────────────────────────────────────────┘
@@ -123,7 +123,7 @@ The gateway delivers signed JSON events via HTTP POST with Ed25519 / Dilithium h
 ##### 3.2 Standardized Reason Codes (`reason_code`)
 * `POISONING_CONFIRMED`: Adversarial backdoor, label flip, or synthetic model-collapse contamination verified across upstream lineage.
 * `PROVENANCE_FALSIFIED`: Upstream hardware or causal attestation invalidated upon post-audit inspection.
-* `LEGAL_ERASURE_GDPR`: Statutory erasure request executed via record-level cryptographic key destruction (Patch-VF-05).
+* `LEGAL_ERASURE_GDPR`: Statutory erasure request executed via record-level cryptographic key destruction (Patch-VF-05) [Hypothesis] (as to legal adequacy). Whether this satisfies statutory erasure (e.g., GDPR) is unverified (see `ISSUES.en.md` Issue #09); the code records that shredding was performed, not that legal compliance was achieved. Routing statutory erasure through threshold/escrow stages could delay it — a separate immediate path is 要判断 (to be decided).
 * `QUARANTINE_PRECAUTION`: Provisional Stage 1 hold pending multi-party quorum verification.
 
 ##### 3.3 Consumer Verification & Anti-Replay Rules
