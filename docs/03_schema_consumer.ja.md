@@ -42,7 +42,7 @@ X-VFuel-Proof-Latency-Ms: 3.4
 
 *(注：単位クレジットレート $c_{\text{base}}$、$c_{\text{bulk}}$、および二重使用（Double-Spend）検知時のスラッシング閾値は [Foundry Core / Proprietary Calibration] 内で動的に制御される。)*
 
-#### 2. 標準 V-Fuel レシート JSON スキーマ (v1.0)
+#### 2. 標準 V-Fuel レシート JSON スキーマ (v1.1)
 
 API によって返却される、または Apache Arrow / Parquet マニフェスト内に同梱されるすべての検証済みレコードは、以下の JSON スキーマ[定義済み]に準拠する（バイナリ等価定義は `vfuel_receipt.proto` に規定）。
 
@@ -50,7 +50,7 @@ API によって返却される、または Apache Arrow / Parquet マニフェ�
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://vfuel-spec.org/schemas/vfuel-receipt-v1.0.json",
+  "$id": "https://vfuel-spec.org/schemas/vfuel-receipt-v1.1.json",
   "title": "V-Fuel Cryptographic Validation Receipt",
   "type": "object",
   "required": [
@@ -63,10 +63,13 @@ API によって返却される、または Apache Arrow / Parquet マニフェ�
     "revocation_state",
     "provenance_metrics",
     "recursive_zkp_receipt",
-    "payload_pointer"
+    "payload_pointer",
+    "calibration_binding",
+    "revocation_registry_version",
+    "as_of"
   ],
   "properties": {
-    "schema_version": { "type": "string", "const": "1.0.0" },
+    "schema_version": { "type": "string", "const": "1.1.0" },
     "record_hash": {
       "type": "string",
       "pattern": "^sha256:[a-f0-9]{64}$",
@@ -114,6 +117,36 @@ API によって返却される、または Apache Arrow / Parquet マニフェ�
         "verifier_key_id": { "type": "string" }
       }
     },
+    "calibration_binding": {
+      "type": "object",
+      "description": "Calibration binding envelope (batch 4 (A)). Binds this receipt to the exact non-public parameter set (revocation thresholds, TTL policy, sampling frame, watermark parameters), circuit, and verification key behind the validity judgment, without disclosing their values. parameter_commitment MUST be salted or a Merkle root over individually salted leaves. parameter_commitment, circuit_hash, and verification_key_hash MUST be public inputs of recursive_zkp_receipt. Identity/consistency/validity/attribution: [Bound but non-public]. Threshold adequacy and watermark resistance: [Unverified].",
+      "required": ["parameter_set_id", "parameter_commitment", "circuit_id", "circuit_hash", "verification_key_hash", "proof_system", "schema_version", "issuer_key_id", "valid_from", "valid_until", "revocation_ref"],
+      "additionalProperties": false,
+      "properties": {
+        "parameter_set_id": { "type": "string", "minLength": 1 },
+        "parameter_commitment": { "type": "string", "minLength": 1 },
+        "circuit_id": { "type": "string", "minLength": 1 },
+        "circuit_hash": { "type": "string", "minLength": 1 },
+        "verification_key_hash": { "type": "string", "minLength": 1 },
+        "proof_system": { "type": "string", "minLength": 1 },
+        "schema_version": { "type": "string", "minLength": 1 },
+        "issuer_key_id": { "type": "string", "minLength": 1 },
+        "valid_from": { "type": "string", "format": "date-time" },
+        "valid_until": { "type": "string", "format": "date-time" },
+        "supersedes": { "type": "string" },
+        "revocation_ref": { "type": "string", "minLength": 1 }
+      }
+    },
+    "revocation_registry_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Version of the revocation registry state against which revocation_state was evaluated. Freshness judgments are state queries, not proof verifications: a receipt proves validity as of as_of under this registry version, and says nothing about later revocations."
+    },
+    "as_of": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Evaluation timestamp for the state-dependent parts of this receipt (revocation_state, TTL freshness)."
+    },
     "payload_pointer": {
       "type": "object",
       "required": ["uri", "encryption_mode", "rights_clearance"],
@@ -130,7 +163,7 @@ API によって返却される、または Apache Arrow / Parquet マニフェ�
 ##### 2.2 参照レスポンスペイロード例
 ```json
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "record_hash": "sha256:8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4",
   "issued_at": "2026-11-27T12:00:00Z",
   "expires_at": "2027-11-27T12:00:00Z",
@@ -154,6 +187,21 @@ API によって返却される、または Apache Arrow / Parquet マニフェ�
     "proof_bytes_b64": "AAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
     "verifier_key_id": "vk_tier1_root_2026_q4"
   },
+  "calibration_binding": {
+    "parameter_set_id": "ps-example-0001",
+    "parameter_commitment": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "circuit_id": "vfuel-recursive-v1",
+    "circuit_hash": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+    "verification_key_hash": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+    "proof_system": "NOVA_IVC_V1",
+    "schema_version": "1.1",
+    "issuer_key_id": "example-issuer-key-1",
+    "valid_from": "2026-11-01T00:00:00Z",
+    "valid_until": "2027-02-01T00:00:00Z",
+    "revocation_ref": "registry-example:v1:position-0001"
+  },
+  "revocation_registry_version": "revreg-example-v1",
+  "as_of": "2026-11-27T12:00:00Z",
   "payload_pointer": {
     "uri": "s3://vfuel-peering-ap-northeast-1/tier1/2026/11/8f434346.parquet",
     "encryption_mode": "RECORD_KEY_SHREDDABLE_AES256",
@@ -161,6 +209,16 @@ API によって返却される、または Apache Arrow / Parquet マニフェ�
   }
 }
 ```
+
+
+##### 2.3 束縛エンベロープと鮮度の意味論（スキーマ v1.1）[定義済み（形式）] [未実装（レジストリ）]
+
+取消閾値、TTL方針、サンプリング枠、ウォーターマークのパラメータは設計として非公開で置かれる。そのためスキーマ v1.1 では、すべてのレシートに `calibration_binding` エンベロープ（正準ポリシーはプロフィールリポジトリ）に加え、`revocation_registry_version` と `as_of` を必須とする。
+
+- **証明検証と状態照会の分離。** 1枚のレシートには異なる2つの主張が載っており、分けて提示しなければならない。(1) *証明検証*: 再帰ZKPとエンベロープは、妥当性判定が束縛されたパラメータ集合の下で出されたことを確立する — [Bound but non-public]。(2) *状態照会*: `revocation_state` とTTL鮮度は、**`as_of` 時点・`revocation_registry_version` の下での**レジストリ状態についての主張であり、証明ではなく状態とともに失効する。受け手は、古いレシートの `VALID` ラベルを状態の再照会なしに現在の妥当性として提示してはならず、証明検証を非取消の証拠として提示してもならない。
+- **格付け。** 束縛の同一性・一貫性・有効期間・帰属: [Bound but non-public]。閾値の妥当性とウォーターマーク耐性: [Unverified]。旧 v1.0 レシートはエンベロープもレジストリ版も持たず、その校正の同一性と鮮度の根拠は [Unverified] である。
+- **規範値。** 異議期間と閾値署名クォーラムは相手方の権利を決める規範値であり、正準ポリシーの下では版管理付き公開が原則である。本仕様がそのような値を非公開または未定義に置く箇所では、相手方は対応する権利を検証できないのであり、検証可能な保証があるかのように書かず、その箇所で明記しなければならない。（本節は分類を行うもので、そのような値を設定・公開するものではない。）
+
 
 #### 3. 受け手側・学習重み付けプロファイル（`weight_profile.json`）
 

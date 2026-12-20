@@ -48,7 +48,7 @@ X-VFuel-Proof-Latency-Ms: 3.4
 
 *(Note: Unit credit rates $c_{\text{base}}$, $c_{\text{bulk}}$, and double-spend slashing thresholds are governed dynamically within [Foundry Core / Proprietary Calibration].)*
 
-#### 2. Standardized V-Fuel Receipt JSON Schema (v1.0)
+#### 2. Standardized V-Fuel Receipt JSON Schema (v1.1)
 
 Every validated record returned by the API or bundled inside Apache Arrow / Parquet manifests conforms to the following JSON schema [Defined] (with binary equivalents defined in `vfuel_receipt.proto`).
 
@@ -57,7 +57,7 @@ Every validated record returned by the API or bundled inside Apache Arrow / Parq
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://vfuel-spec.org/schemas/vfuel-receipt-v1.0.json",
+  "$id": "https://vfuel-spec.org/schemas/vfuel-receipt-v1.1.json",
   "title": "V-Fuel Cryptographic Validation Receipt",
   "type": "object",
   "required": [
@@ -70,10 +70,13 @@ Every validated record returned by the API or bundled inside Apache Arrow / Parq
     "revocation_state",
     "provenance_metrics",
     "recursive_zkp_receipt",
-    "payload_pointer"
+    "payload_pointer",
+    "calibration_binding",
+    "revocation_registry_version",
+    "as_of"
   ],
   "properties": {
-    "schema_version": { "type": "string", "const": "1.0.0" },
+    "schema_version": { "type": "string", "const": "1.1.0" },
     "record_hash": {
       "type": "string",
       "pattern": "^sha256:[a-f0-9]{64}$",
@@ -121,6 +124,36 @@ Every validated record returned by the API or bundled inside Apache Arrow / Parq
         "verifier_key_id": { "type": "string" }
       }
     },
+    "calibration_binding": {
+      "type": "object",
+      "description": "Calibration binding envelope (batch 4 (A)). Binds this receipt to the exact non-public parameter set (revocation thresholds, TTL policy, sampling frame, watermark parameters), circuit, and verification key behind the validity judgment, without disclosing their values. parameter_commitment MUST be salted or a Merkle root over individually salted leaves. parameter_commitment, circuit_hash, and verification_key_hash MUST be public inputs of recursive_zkp_receipt. Identity/consistency/validity/attribution: [Bound but non-public]. Threshold adequacy and watermark resistance: [Unverified].",
+      "required": ["parameter_set_id", "parameter_commitment", "circuit_id", "circuit_hash", "verification_key_hash", "proof_system", "schema_version", "issuer_key_id", "valid_from", "valid_until", "revocation_ref"],
+      "additionalProperties": false,
+      "properties": {
+        "parameter_set_id": { "type": "string", "minLength": 1 },
+        "parameter_commitment": { "type": "string", "minLength": 1 },
+        "circuit_id": { "type": "string", "minLength": 1 },
+        "circuit_hash": { "type": "string", "minLength": 1 },
+        "verification_key_hash": { "type": "string", "minLength": 1 },
+        "proof_system": { "type": "string", "minLength": 1 },
+        "schema_version": { "type": "string", "minLength": 1 },
+        "issuer_key_id": { "type": "string", "minLength": 1 },
+        "valid_from": { "type": "string", "format": "date-time" },
+        "valid_until": { "type": "string", "format": "date-time" },
+        "supersedes": { "type": "string" },
+        "revocation_ref": { "type": "string", "minLength": 1 }
+      }
+    },
+    "revocation_registry_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Version of the revocation registry state against which revocation_state was evaluated. Freshness judgments are state queries, not proof verifications: a receipt proves validity as of as_of under this registry version, and says nothing about later revocations."
+    },
+    "as_of": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Evaluation timestamp for the state-dependent parts of this receipt (revocation_state, TTL freshness)."
+    },
     "payload_pointer": {
       "type": "object",
       "required": ["uri", "encryption_mode", "rights_clearance"],
@@ -138,7 +171,7 @@ Every validated record returned by the API or bundled inside Apache Arrow / Parq
 
 ```json
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "record_hash": "sha256:8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4",
   "issued_at": "2026-11-27T12:00:00Z",
   "expires_at": "2027-11-27T12:00:00Z",
@@ -162,6 +195,21 @@ Every validated record returned by the API or bundled inside Apache Arrow / Parq
     "proof_bytes_b64": "AAAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
     "verifier_key_id": "vk_tier1_root_2026_q4"
   },
+  "calibration_binding": {
+    "parameter_set_id": "ps-example-0001",
+    "parameter_commitment": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "circuit_id": "vfuel-recursive-v1",
+    "circuit_hash": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+    "verification_key_hash": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+    "proof_system": "NOVA_IVC_V1",
+    "schema_version": "1.1",
+    "issuer_key_id": "example-issuer-key-1",
+    "valid_from": "2026-11-01T00:00:00Z",
+    "valid_until": "2027-02-01T00:00:00Z",
+    "revocation_ref": "registry-example:v1:position-0001"
+  },
+  "revocation_registry_version": "revreg-example-v1",
+  "as_of": "2026-11-27T12:00:00Z",
   "payload_pointer": {
     "uri": "s3://vfuel-peering-ap-northeast-1/tier1/2026/11/8f434346.parquet",
     "encryption_mode": "RECORD_KEY_SHREDDABLE_AES256",
@@ -169,6 +217,16 @@ Every validated record returned by the API or bundled inside Apache Arrow / Parq
   }
 }
 ```
+
+
+##### 2.3 Calibration Binding & Freshness Semantics (schema v1.1) [Defined format] [Not implemented registry]
+
+Revocation thresholds, TTL policy, sampling frame, and watermark parameters remain non-public by design. Schema v1.1 therefore requires every receipt to carry a `calibration_binding` envelope (canonical policy in the profile repository), plus `revocation_registry_version` and `as_of`.
+
+- **Proof verification vs. state query.** Two different claims ride on one receipt and MUST be presented separately. (1) *Proof verification*: the recursive ZKP and the envelope establish that the validity judgment was produced under the bound parameter set — [Bound but non-public]. (2) *State query*: `revocation_state` and TTL freshness are assertions about registry state **as of `as_of` under `revocation_registry_version`**; they expire with the state, not with the proof. A consumer MUST NOT present an old receipt's `VALID` label as current validity without re-querying state, and MUST NOT present proof verification as evidence of non-revocation.
+- **Grading.** Binding identity/consistency/validity/attribution: [Bound but non-public]. Threshold adequacy and watermark resistance: [Unverified]. Legacy v1.0 receipts carry no envelope and no registry version; their calibration identity and freshness basis are [Unverified].
+- **Normative values.** Challenge periods and threshold-signature quorums determine counterparty rights and are normative values under the canonical policy: the default is publication with versioning. Where this specification keeps such a value non-public or undefined, the affected counterparty cannot verify the corresponding right, and the text MUST say so at that point rather than implying a verifiable guarantee. (This section classifies; it does not set or publish any such value.)
+
 
 #### 3. Consumer Weighting Profile (`weight_profile.json`)
 
