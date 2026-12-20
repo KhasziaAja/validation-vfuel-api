@@ -133,3 +133,12 @@ Downstream consumers **MUST** enforce the following checks before executing unle
 3. **Merkle-DAG Lineage Traversal:** Consumers maintaining local lineage indexes must invalidate all descendant records $c$ where $\text{root\_target\_hash} \in \text{Ancestors}(c)$.
 
 *(Note: Calibration values for $\theta_{\text{soft}}$, $\theta_{\text{hard}}$, and the escrow dispute duration $\Delta T_{\text{escrow}}$ are governed dynamically within [Foundry Core / Proprietary Calibration].)*
+
+## Grounding & Verification Requirements (batch 4 B-2)
+
+Status note (2026-12-20): the claims below remain [Hypothesis] / [Unverified]. This section does not ground them; it specifies exactly what evidence would be required before any of them may be stated as established, and cites only official sources verified on 2026-12-20. No legal conclusion is asserted.
+
+### B2-6. Statutory erasure must not wait behind threshold/escrow stages
+- Official text verified: GDPR Article 17 (right to erasure "without undue delay") in Regulation (EU) 2016/679, EUR-Lex https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679 (checked 2026-12-20). Whether cryptographic shredding satisfies erasure in a given deployment remains [Unverified] and jurisdiction-specific.
+- Design requirement [Defined as a requirement; Not implemented]: statutory erasure is a separate path from toxicity revocation. (1) An erasure request authenticated by the competent authority/controller signature triggers immediate record-level key destruction, without waiting for theta_soft/theta_hard quorum or the escrow dispute window; (2) disputes about an erasure are handled after execution (audit log, receipt, and remedy), never as a pre-execution gate; (3) the anti-"forced unlearning" protections of the two-stage protocol apply to anomaly/poisoning revocation only, and must not be usable to delay a statutory mandate; (4) each erasure emits a receipt recording scope, method, and timestamp, explicitly not asserting legal compliance.
+- Grounding still required: counsel review per jurisdiction of (a) shredding sufficiency, (b) residual commitments/lineage metadata linkability, (c) model-weight unlearning obligations, if any.
