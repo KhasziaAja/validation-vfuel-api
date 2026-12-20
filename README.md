@@ -5,6 +5,8 @@
 
 > **Maturity tags:** [Defined] = defined in this specification (a definition, not an empirical or legal guarantee); [Hypothesis] = design hypothesis whose mechanism or security property is not yet established; [Not implemented] = no implementation or complete protocol is specified yet; [Needs empirical validation] = requires measurement, calibration, or legal/operational validation. Tags qualify confidence only and do not change the intended meaning of a claim. Where a tag cites `ISSUES.en.md`, read the claim as conditional until that issue is resolved.
 
+> **Core hypothesis [Hypothesis]:** A lineage grade is capped by its weakest ancestor, and revocation propagates downstream; if these two invariants can be enforced at the egress (API), contamination spread and lineage laundering can be stopped. Falsifiability conditions are stated in Section 4.
+
 *"Refining primary data is only half the architecture. Without a deterministic, high-throughput egress interface designed to enforce lineage invariants, contain poisoning cascades, and calibrate downstream training weights [Hypothesis], purified data cannot safely fuel foundation models at scale."*
 
 --------------------------------------------------------------------------------
